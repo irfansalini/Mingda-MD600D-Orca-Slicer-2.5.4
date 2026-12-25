@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+    <id>com.mingda.MINGDASlicer</id>
+    <launchable type="desktop-id">com.mingda.MINGDASlicer.desktop</launchable>
+    <name>MINGDA Slicer</name>
+    <summary>Slicer for MINGDA 3D printers</summary>
+    <developer id="com.mingda">
+        <name>MINGDA</name>
+    </developer>
+    <url type="homepage">https://www.3dmingda.com/software</url>
+    <url type="bugtracker">https://github.com/Mingda-tech/MingDa_OrcaSlicer/issues</url>
+    <metadata_license>0BSD</metadata_license>
+    <project_license>AGPL-3.0-only</project_license>
+    <content_rating type="oars-1.1" />
+    <description>
+        <p>MINGDA Slicer prepares models for MINGDA FDM 3D printers. It is built on OrcaSlicer.</p>
+    </description>
+</component>

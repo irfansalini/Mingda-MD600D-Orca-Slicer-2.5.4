@@ -58,8 +58,10 @@ using namespace nlohmann;
 
 namespace Slic3r {
 
-static const std::string VERSION_CHECK_URL = "https://check-version.orcaslicer.com/latest";
-static const std::string PROFILE_UPDATE_URL = "https://check-version.orcaslicer.com/profile";
+static const std::string VERSION_CHECK_URL = "https://api.github.com/repos/Mingda-tech/MingDa_OrcaSlicer/releases";
+// Empty: online profile updates are off. The OrcaSlicer profile service does not carry the MINGDA
+// profiles and could replace the ones shipped here. "orca_updater_url" in the .conf turns it on.
+static const std::string PROFILE_UPDATE_URL = "";
 
 constexpr const char* CONFIG_ORCA_UPDATER_URL = "orca_updater_url";
 
@@ -501,7 +503,7 @@ void AppConfig::set_defaults()
 #endif
 
     if(get("check_stable_update_only").empty()) {
-        set_bool("check_stable_update_only", false);
+        set_bool("check_stable_update_only", true);
     }
 
     // Orca

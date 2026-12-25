@@ -8,10 +8,15 @@
 #include <initializer_list>
 #include <limits>
 #include <utility>
-#define SLIC3R_APP_FULL_NAME "Orca Slicer"
-#define GCODEVIEWER_APP_NAME "OrcaSlicer G-code Viewer"
-#define GCODEVIEWER_APP_KEY  "OrcaSlicerGcodeViewer"
-#define GCODEVIEWER_BUILD_ID std::string("OrcaSlicer G-code Viewer-") + std::string(SLIC3R_VERSION) + std::string("-RC")
+#define SLIC3R_APP_FULL_NAME "MINGDA Slicer"
+#define GCODEVIEWER_APP_NAME "MINGDA Slicer G-code Viewer"
+#define GCODEVIEWER_APP_KEY  "MINGDASlicerGcodeViewer"
+// Producer name written into G-code and exported configs. Printer screens and print hosts read
+// thumbnails and metadata only from producers they know, so this stays "OrcaSlicer".
+#define SLIC3R_PRODUCER_NAME "OrcaSlicer"
+// Name of the translation catalogs (resources/i18n/*/OrcaSlicer.mo), shared with upstream.
+#define SLIC3R_I18N_DOMAIN "OrcaSlicer"
+#define GCODEVIEWER_BUILD_ID std::string("MINGDA Slicer G-code Viewer-") + std::string(SLIC3R_VERSION) + std::string("-RC")
 
 // this needs to be included early for MSVC (listing it in Build.PL is not enough)
 #include <memory>

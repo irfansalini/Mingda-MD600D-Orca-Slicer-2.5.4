@@ -1460,6 +1460,11 @@ void PresetUpdater::check_vendor_update(const std::string& vendor_id)
 void PresetUpdater::priv::check_new_vendors(const std::set<std::string>& system_vendors,
                                              std::function<void(std::vector<std::string>, bool)> callback)
 {
+    if (!enabled_config_update) {
+        GUI::wxGetApp().CallAfter([callback]() { callback({}, false); });
+        return;
+    }
+
     vendor_check_threads.emplace_back([this, system_vendors, callback]() {
         AppConfig* app_config = GUI::wxGetApp().app_config;
         std::string url       = app_config->profile_update_url() + "/new?orcaslicer_version=" + Http::url_encode(SoftFever_VERSION);
