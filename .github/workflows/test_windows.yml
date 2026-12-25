@@ -64,6 +64,7 @@ jobs:
 
       - name: Open the main window
         if: success() || failure()
+        timeout-minutes: 8
         run: ./tests/data/windows_check/open_window.ps1
 
       - name: Keep the picture and the G-code
