@@ -6,6 +6,7 @@
 	"setting_id": "mkhia21fFaD8X6Xr",
 	"instantiation": "true",
 	"printer_model": "MINGDA 400D",
+	"printer_variant": "0.4 Left",
 	"default_print_profile": "0.20mm Standard @MINGDA 400D(0.4 nozzle)",
 	"nozzle_diameter": [
 		"0.4"

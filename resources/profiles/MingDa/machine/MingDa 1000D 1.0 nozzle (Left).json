@@ -5,7 +5,7 @@
 	"from": "system",
 	"setting_id": "YZbL6eV1UkE1nLUu",
 	"instantiation": "true",
-	"printer_variant": "1.0",
+	"printer_variant": "1.0 Left",
 	"default_print_profile": "0.50mm Optimal @MINGDA (1.0 nozzle)",
 	"printer_model": "MINGDA 1000D",
 	"default_filament_profile": [

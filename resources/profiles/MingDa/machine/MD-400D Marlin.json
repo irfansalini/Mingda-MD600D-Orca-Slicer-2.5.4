@@ -2,7 +2,7 @@
     "type": "machine_model",
     "name": "MD-400D Marlin",
     "model_id": "MD-400D_Marlin",
-    "nozzle_diameter": "0.4;0.6;0.8;1.0",
+    "nozzle_diameter": "0.4;0.6;0.8;1.0;0.4 Left;0.6 Left;0.8 Left;1.0 Left;0.4 Right;0.6 Right;0.8 Right;1.0 Right",
     "machine_tech": "FFF",
     "family": "MINGDA",
     "bed_model": "400x400_buildplate_model.stl",

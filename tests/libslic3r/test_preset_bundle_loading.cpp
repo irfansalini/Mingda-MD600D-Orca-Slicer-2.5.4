@@ -9412,3 +9412,26 @@ TEST_CASE("The cloud diff force-emits a disabled override only where the cloud w
     // An ironing override defaults to nil: an absent key stays nil, so it is not sent.
     CHECK(key_values.count("filament_ironing_flow") == 0);
 }
+
+TEST_CASE("Switching the nozzle variant reaches presets that share a diameter", "[Preset][Bundle]")
+{
+    PresetBundle bundle;
+    const std::vector<std::pair<std::string, std::string>> presets{
+        {"Acme 0.4 nozzle (Dual)", "0.4"}, {"Acme 0.4 nozzle (Left)", "0.4 Left"}, {"Acme 0.4 nozzle (Right)", "0.4 Right"}, {"Acme 0.6 nozzle (Left)", "0.6 Left"}};
+    for (const auto &[name, variant] : presets) {
+        Preset &printer = add_inmemory_preset(bundle.printers, name);
+        printer.is_system = true;
+        printer.alias     = name;
+        printer.config.option<ConfigOptionString>("printer_model", true)->value   = "Acme";
+        printer.config.option<ConfigOptionString>("printer_variant", true)->value = variant;
+    }
+
+    for (const auto &from : presets)
+        for (const auto &to : presets) {
+            CAPTURE(from.second, to.second);
+            REQUIRE(bundle.printers.select_preset_by_name(from.first, true));
+            const Preset *found = bundle.get_similar_printer_preset({}, to.second);
+            REQUIRE(found != nullptr);
+            CHECK(found->name == to.first);
+        }
+}

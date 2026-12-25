@@ -6,6 +6,7 @@
 	"setting_id": "kRULfHvlITlD59Bm",
 	"instantiation": "true",
 	"printer_model": "MD-400D Marlin",
+	"printer_variant": "0.4 Left",
 	"default_print_profile": "0.20mm Standard @MD-400D Marlin (0.4 nozzle)",
 	"gcode_flavor": "marlin2",
 	"nozzle_diameter": [

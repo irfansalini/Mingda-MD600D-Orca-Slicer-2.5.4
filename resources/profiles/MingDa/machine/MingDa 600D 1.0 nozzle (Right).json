@@ -5,7 +5,7 @@
 	"from": "system",
 	"setting_id": "TQ94PNAfr2z36Uft",
 	"instantiation": "true",
-	"printer_variant": "1.0",
+	"printer_variant": "1.0 Right",
 	"default_print_profile": "0.50mm Optimal @MINGDA (1.0 nozzle)",
 	"printer_model": "MINGDA 600D",
 	"default_filament_profile": [
