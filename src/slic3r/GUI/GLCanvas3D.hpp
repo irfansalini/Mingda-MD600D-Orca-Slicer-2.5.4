@@ -43,6 +43,8 @@
 #include "IMToolbar.hpp"
 #include "slic3r/GUI/3DBed.hpp"
 #include "libslic3r/Slicing.hpp"
+#include "libslic3r/Model.hpp"
+#include "libslic3r/PrimitiveShapes.hpp"
 
 #include <float.h>
 
@@ -610,6 +612,17 @@ public:
         Cross
     };
 
+    // State of the "Add shape" panel, dimensions are remembered for each of the shapes
+    struct ShapesMenu
+    {
+        std::vector<PrimitiveShape> shapes; // initialized with the first opening
+        int                         selected { 0 };
+        ModelVolumeType             volume_type { ModelVolumeType::INVALID }; // INVALID == new object
+        std::vector<ImTextureID>    icons;
+        bool                        icons_dark { false };
+        unsigned int                icons_size { 0 };
+    };
+
     struct ArrangeSettings
     {
         float distance           = 0.f;
@@ -830,6 +843,8 @@ private:
 
     ArrangeSettings m_arrange_settings_fff, m_arrange_settings_sla,
         m_arrange_settings_fff_seq_print;
+
+    ShapesMenu m_shapes_menu;
 
     PrinterTechnology current_printer_technology() const;
 
@@ -1089,6 +1104,10 @@ public:
 
     void reset_layer_height_profile();
     void adaptive_layer_height_profile(float quality_factor);
+    // Gap between the top of the canvas and the toolbar
+    float get_toolbar_top_margin() const;
+    // Where the windows opened by the toolbar start
+    float get_toolbar_bottom() const;
     void smooth_layer_height_profile(const HeightProfileSmoothingParams& smoothing_params);
 
     bool is_reload_delayed() const { return m_reload_delayed; }
@@ -1594,6 +1613,7 @@ private:
     void _render_volumes_for_picking(const Camera& camera) const;
     void _render_current_gizmo() const;
     void _render_gizmos_overlay();
+    void _render_toolbar_background();
     void _render_main_toolbar();
     void _render_imgui_select_plate_toolbar();
     // Prepare: picks the plate to show while the inactive ones are hidden.
@@ -1614,11 +1634,13 @@ private:
     void _render_assemble_info() const;
 #if ENABLE_SHOW_CAMERA_TARGET
     void _render_camera_target();
+    void _render_shapes_menu();
 #endif // ENABLE_SHOW_CAMERA_TARGET
     void _render_sla_slices();
     void _render_selection_sidebar_hints() { m_selection.render_sidebar_hints(m_sidebar_field, m_gizmos.get_uniform_scaling()); }
     //BBS: GUI refactor: adjust main toolbar position
     bool _render_orient_menu(float left, float right, float bottom, float top);
+    void _render_shapes_menu();
     void _render_arrange_menu(float left, float right, float bottom, float top);
     void _render_3d_navigator();
 
@@ -1668,6 +1690,7 @@ private:
 
     bool _deactivate_collapse_toolbar_items();
     bool _deactivate_arrange_menu();
+    bool _deactivate_shapes_menu();
     //BBS: add deactivate_orient_menu
     bool _deactivate_orient_menu();
     //BBS: add _deactivate_layersediting_menu

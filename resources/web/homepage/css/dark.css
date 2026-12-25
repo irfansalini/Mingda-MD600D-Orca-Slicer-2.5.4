@@ -152,3 +152,40 @@ body
 	--account-menu-shadow  : 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 } /* @media (invalid-condition) */
+
+/*-------- Visual refresh, active in the dark mode --------*/
+body
+{
+	background-color: #242428;
+}
+
+#Hero
+{
+	background: linear-gradient(115deg, #00453E 0%, #00675B 55%, #1B8478 100%);
+}
+
+.MenuItem, .MenuItem:hover, .FileItem
+{
+	background-color: #2D2D31;
+	border-color: #3E3E45;
+}
+
+.MenuItem:hover, .FileItem:hover
+{
+	border-color: #4DB6AC;
+}
+
+.MenuDesc, .FileDate
+{
+	color: #A0A0A5;
+}
+
+.FileImg
+{
+	background-color: #3E3E45;
+}
+
+.ZScrol::-webkit-scrollbar-thumb
+{
+	background-color: #54545B;
+}

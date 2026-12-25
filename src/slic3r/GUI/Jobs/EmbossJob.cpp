@@ -402,6 +402,7 @@ void CreateObjectJob::finalize(bool canceled, std::exception_ptr &eptr)
         Slic3r::Geometry::Transformation tr(m_transformation);
         new_object->instances.front()->set_transformation(tr);
         new_object->ensure_on_bed();
+        ObjectList::move_to_free_place(*new_object, plater->build_volume());
 
         // Actualize right panel and set inside of selection
         app.obj_list()->paste_objects_into_list({model.objects.size() - 1});
@@ -1500,12 +1501,25 @@ const GLVolume *find_closest(
     if (indices.empty())
         return closest;
 
+    auto is_part = [&selection, &objects](unsigned int id) {
+        const ModelVolume *volume = get_model_volume(*selection.get_volume(id), objects);
+        return volume != nullptr && volume->is_model_part();
+    };
+    // When only a negative part or a modifier is selected, use the solid parts of the same instance.
+    std::vector<unsigned int> candidates;
+    std::copy_if(indices.begin(), indices.end(), std::back_inserter(candidates), is_part);
+    if (candidates.empty()) {
+        const GLVolume::CompositeID selected = selection.get_volume(*indices.begin())->composite_id;
+        for (unsigned int id = 0; id < selection.get_volumes()->size(); ++id) {
+            const GLVolume::CompositeID &cid = selection.get_volume(id)->composite_id;
+            if (cid.object_id == selected.object_id && cid.instance_id == selected.instance_id && is_part(id))
+                candidates.push_back(id);
+        }
+    }
+
     double center_sq_distance = std::numeric_limits<double>::max();
-    for (unsigned int id : indices) {
-        const GLVolume    *gl_volume = selection.get_volume(id);        
-        if (const ModelVolume *volume = get_model_volume(*gl_volume, objects);
-            volume == nullptr || !volume->is_model_part())
-            continue;
+    for (unsigned int id : candidates) {
+        const GLVolume    *gl_volume = selection.get_volume(id);
         Slic3r::Polygon hull        = CameraUtils::create_hull2d(camera, *gl_volume);
         Vec2d           c           = hull.centroid().cast<double>();
         Vec2d           d           = c - screen_center;

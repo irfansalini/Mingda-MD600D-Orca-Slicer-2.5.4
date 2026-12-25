@@ -129,7 +129,7 @@ GLGizmosManager::EType GLGizmosManager::get_gizmo_from_mouse(const Vec2d &mouse_
         top_x = m_parent.get_main_toolbar_offset();
         top_x += m_parent.get_main_toolbar_width() + separator_width / 2 + border;
     }
-    float top_y = 0;
+    float top_y = m_parent.get_toolbar_top_margin();
     float stride_x = m_layout.scaled_stride_x();
 
     // is mouse vertically in the area?
@@ -186,6 +186,9 @@ void GLGizmosManager::switch_gizmos_icon_filename()
             break;
         case(EType::Emboss):
             gizmo->set_icon_filename(m_is_dark ? "toolbar_text_dark.svg" : "toolbar_text.svg");
+            break;
+        case(EType::Svg):
+            gizmo->set_icon_filename(m_is_dark ? "toolbar_svg_dark.svg" : "toolbar_svg.svg");
             break;
         case(EType::MmSegmentation):
             gizmo->set_icon_filename(m_is_dark ? "mmu_segmentation_dark.svg" : "mmu_segmentation.svg");
@@ -252,7 +255,7 @@ bool GLGizmosManager::init()
     // One shared icon (no dedicated dark variant yet); it recolours acceptably in both themes.
     m_gizmos.emplace_back(new GLGizmoTextureDisplacement(m_parent, "toolbar_texture_displacement.svg", EType::TextureDisplacement));
     m_gizmos.emplace_back(new GLGizmoEmboss(m_parent, m_is_dark ? "toolbar_text_dark.svg" : "toolbar_text.svg", EType::Emboss));
-    m_gizmos.emplace_back(new GLGizmoSVG(m_parent));
+    m_gizmos.emplace_back(new GLGizmoSVG(m_parent, m_is_dark ? "toolbar_svg_dark.svg" : "toolbar_svg.svg", EType::Svg));
     m_gizmos.emplace_back(new GLGizmoMeasure(m_parent, m_is_dark ? "toolbar_measure_dark.svg" : "toolbar_measure.svg", EType::Measure));
     m_gizmos.emplace_back(new GLGizmoAssembly(m_parent, m_is_dark ? "toolbar_assembly_dark.svg" : "toolbar_assembly.svg", EType::Assembly));
     m_gizmos.emplace_back(new GLGizmoSimplify(m_parent, "reduce_triangles.svg", EType::Simplify));
@@ -757,6 +760,7 @@ bool GLGizmosManager::gizmos_toolbar_on_mouse(const wxMouseEvent &mouse_event) {
         bool left = false;
         bool middle = false;
         bool right  = false;
+        bool svg    = false; // left button was pressed over the SVG button
         bool exist_tooltip = false;
         MouseCapture() = default;
         bool any() const { return left || middle || right; }
@@ -764,6 +768,7 @@ bool GLGizmosManager::gizmos_toolbar_on_mouse(const wxMouseEvent &mouse_event) {
             left   = false;
             middle = false;
             right  = false;
+            svg    = false;
         }
     };
     static MouseCapture mc;
@@ -797,9 +802,12 @@ bool GLGizmosManager::gizmos_toolbar_on_mouse(const wxMouseEvent &mouse_event) {
         // mouse is above toolbar
         if (mouse_event.LeftDown() || mouse_event.LeftDClick()) {
             mc.left = true;
+            mc.svg  = gizmo == Svg;
             if (gizmo == Emboss) {
                 GLGizmoBase *gizmo_emboss = m_gizmos[Emboss].get();
                 dynamic_cast<GLGizmoEmboss *>(gizmo_emboss)->on_shortcut_key();
+            } else if (gizmo == Svg) {
+                // Opens a modal file dialog, which must not steal the release of the button. Wait for it.
             } else {
                 open_gizmo(gizmo);
             }
@@ -828,6 +836,12 @@ bool GLGizmosManager::gizmos_toolbar_on_mouse(const wxMouseEvent &mouse_event) {
         }
         else if (mc.left && mouse_event.LeftUp()) {
             mc.left = false;
+            if (gizmo == Svg && mc.svg)
+                wxGetApp().CallAfter([this]() {
+                    if (Svg < m_gizmos.size())
+                        dynamic_cast<GLGizmoSVG *>(m_gizmos[Svg].get())->on_toolbar_click();
+                });
+            mc.svg = false;
             return true;
         }
         else if (mc.right && mouse_event.RightUp()) {
@@ -1303,9 +1317,10 @@ void GLGizmosManager::do_render_overlay(bool draw_icons) const
         top_x = main_toolbar_left + main_toolbar_width * 2 + separator_width;
         top_x = top_x * inv_cnv_w;
     }
-    float top_y = 1.0f;
+    float top_y = 1.0f - 2.0f * m_parent.get_toolbar_top_margin() * inv_cnv_h;
 
-    if (draw_icons)
+    // In the 3D editor the background is shared with the main toolbar, see GLCanvas3D::_render_toolbar_background()
+    if (draw_icons && m_parent.get_toolbar_top_margin() == 0.f)
         render_background(top_x, top_y, top_x + width, top_y - height, border_w, border_h);
 
     top_x += border_w;
@@ -1345,15 +1360,13 @@ void GLGizmosManager::do_render_overlay(bool draw_icons) const
 
         if (draw_icons)
             GLTexture::render_sub_texture(icons_texture_id, top_x, top_x + icons_size_x, top_y - icons_size_y, top_y, { { u_left, v_bottom }, { u_right, v_bottom }, { u_right, v_top }, { u_left, v_top } });
-        if (idx == m_current
-            // Orca: Show Svg dialog at the same place as emboss gizmo
-            || (m_current == Svg && idx == Emboss)) {
+        if (idx == m_current) {
             //BBS: GUI refactor: GLToolbar&&Gizmo adjust
             //render_input_window uses a different coordination(imgui)
             //1. no need to scale by camera zoom, set {0,0} at left-up corner for imgui
             //gizmo->render_input_window(width, 0.5f * cnv_h - zoomed_top_y * zoom, toolbar_top);
             if (!draw_icons)
-                m_gizmos[m_current]->render_input_window(0.5 * cnv_w + 0.5f * top_x * cnv_w, get_scaled_total_height(), cnv_h);
+                m_gizmos[m_current]->render_input_window(0.5 * cnv_w + 0.5f * top_x * cnv_w, get_scaled_total_height() + 2.f * m_parent.get_toolbar_top_margin(), cnv_h);
 
             is_render_current = true;
         }
@@ -1362,7 +1375,7 @@ void GLGizmosManager::do_render_overlay(bool draw_icons) const
 
     // BBS simplify gizmo is not a selected gizmo and need to render input window
     if (!draw_icons && !is_render_current && m_current != Undefined) {
-        m_gizmos[m_current]->render_input_window(0.5 * cnv_w + 0.5f * top_x * cnv_w, get_scaled_total_height(), cnv_h);
+        m_gizmos[m_current]->render_input_window(0.5 * cnv_w + 0.5f * top_x * cnv_w, get_scaled_total_height() + 2.f * m_parent.get_toolbar_top_margin(), cnv_h);
     }
 }
 
@@ -1550,6 +1563,8 @@ std::string get_name_from_gizmo_etype(GLGizmosManager::EType type)
         return "Move";
     case GLGizmosManager::EType::Rotate:
         return "Rotate";
+    case GLGizmosManager::EType::Svg:
+        return "SVG";
     case GLGizmosManager::EType::Scale:
         return "Scale";
     case GLGizmosManager::EType::Flatten:

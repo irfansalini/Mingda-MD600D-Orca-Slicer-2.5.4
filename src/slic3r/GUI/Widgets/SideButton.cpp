@@ -54,7 +54,7 @@ SideButton::SideButton(wxWindow* parent, wxString text, wxString icon, long stly
     background_color.append(0x009688, StateColor::Normal);
     background_color.setTakeFocusedAsHovered(false);
 
-    SetBottomColour(wxColour("#3B4446"));
+    SetBottomColour(wxColour("#1F272B"));
 
     state_handler.attach({ &border_color, &text_color, &background_color });
     state_handler.update_binds();
@@ -212,9 +212,10 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     dc.DrawRectangle(0, 0, size.x, size.y);
 
     int states = state_handler.states();
-    dc.SetBrush(wxBrush(background_color.colorForStates(states)));
+    const bool enabled = IsEnabled();
+    dc.SetBrush(wxBrush(enabled ? background_color.colorForStates(states) : background_color.colorForStatesNoDark(states)));
 
-    dc.SetPen(wxPen(border_color.colorForStates(states)));
+    dc.SetPen(wxPen(enabled ? border_color.colorForStates(states) : border_color.colorForStatesNoDark(states)));
     int pen_width = dc.GetPen().GetWidth();
 
 
@@ -290,7 +291,8 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
     if (!text.IsEmpty()) {
         pt.y += (rcContent.height - textSize.y) / 2;
         text_dc.SetFont(GetFont());
-        text_dc.SetTextForeground(text_color.colorForStates(states));
+        // The button is on the dark top bar in both color modes, so the text is always light.
+        text_dc.SetTextForeground(text_color.colorForStatesNoDark(states));
         text_dc.DrawText(text, pt);
     }
 

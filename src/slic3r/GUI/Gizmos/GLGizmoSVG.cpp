@@ -81,8 +81,8 @@ using namespace Slic3r;
 using namespace Slic3r::GUI;
 using namespace Slic3r::GUI::Emboss;
 
-GLGizmoSVG::GLGizmoSVG(GLCanvas3D &parent)
-    : GLGizmoBase(parent, M_ICON_FILENAME, -3)
+GLGizmoSVG::GLGizmoSVG(GLCanvas3D &parent, const std::string &icon_filename, unsigned int sprite_id)
+    : GLGizmoBase(parent, icon_filename, sprite_id)
     , m_gui_cfg(nullptr)
     , m_rotate_gizmo(parent, GLGizmoRotate::Axis::Z) // grab id = 2 (Z axis)
 {
@@ -263,6 +263,25 @@ bool GLGizmoSVG::create_volume(std::string_view svg_file, const Vec2d &mouse_pos
     return start_create_volume(input, std::move(base), mouse_pos);
 }
 
+void GLGizmoSVG::on_toolbar_click()
+{
+    GLGizmosManager &mng = m_parent.get_gizmos_manager();
+    if (mng.get_current_type() == GLGizmosManager::Svg) {
+        close();
+        return;
+    }
+
+    set_volume_by_selection();
+    if (m_volume == nullptr) {
+        // NOTE: gizmo will be opened after finishing of the job
+        create_volume(ModelVolumeType::MODEL_PART);
+    } else {
+        // opening of the gizmo sets the volume again
+        reset_volume();
+        mng.open_gizmo(GLGizmosManager::Svg);
+    }
+}
+
 bool GLGizmoSVG::is_svg(const ModelVolume &volume) {
     return volume.emboss_shape.has_value() && volume.emboss_shape->svg_file.has_value();
 }
@@ -395,7 +414,7 @@ bool GLGizmoSVG::on_init()
     return true;
 }
 
-std::string GLGizmoSVG::on_get_name() const { return _u8L("SVG"); }
+std::string GLGizmoSVG::on_get_name() const { return _u8L("Emboss SVG"); }
 
 void GLGizmoSVG::on_render() {
     if (const Selection &selection = m_parent.get_selection(); 
@@ -2246,7 +2265,7 @@ std::string choose_svg_file()
 EmbossShape select_shape(std::string_view filepath, double tesselation_tolerance)
 {
     EmbossShape shape;
-    shape.projection.depth       = 10.;
+    shape.projection.depth       = 2.;
     shape.projection.use_surface = false;
     
     EmbossShape::SvgFile svg;
@@ -2313,5 +2332,3 @@ DataBasePtr create_emboss_data_base(std::shared_ptr<std::atomic<bool>> &cancel, 
 }
 } // namespace
 
-// any existing icon filename to not influence GUI
-const std::string GLGizmoSVG::M_ICON_FILENAME = "cut.svg";

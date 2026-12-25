@@ -43,7 +43,13 @@ struct Texture{
 class GLGizmoSVG : public GLGizmoBase
 {
 public:
-    explicit GLGizmoSVG(GLCanvas3D &parent);
+    explicit GLGizmoSVG(GLCanvas3D &parent, const std::string &icon_filename, unsigned int sprite_id);
+
+    /// <summary>
+    /// Toolbar button was clicked: edit the selected SVG volume, otherwise
+    /// ask for a file and emboss it on the selected object (or create a new object)
+    /// </summary>
+    void on_toolbar_click();
 
     /// <summary>
     /// Create new embossed text volume by type on position of mouse
@@ -92,7 +98,7 @@ protected:
     void on_unregister_raycasters_for_picking() override;
     void on_render_input_window(float x, float y, float bottom_limit) override;
     bool on_is_activable() const override { return true; }
-    bool on_is_selectable() const override { return false; }
+    bool on_is_selectable() const override { return true; }
     void on_set_state() override;    
     void data_changed(bool is_serializing) override; // selection changed
     void on_set_hover_id() override{ m_rotate_gizmo.set_hover_id(m_hover_id); }
@@ -198,8 +204,6 @@ private:
     IconManager m_icon_manager;
     IconManager::VIcons m_icons;
 
-    // only temporary solution
-    static const std::string M_ICON_FILENAME;
 };
 } // namespace Slic3r::GUI
 

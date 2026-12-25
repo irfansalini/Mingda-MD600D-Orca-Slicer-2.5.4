@@ -260,6 +260,8 @@ set(lisbslic3r_sources
     GCode/ConflictChecker.hpp
     GCode/CoolingBuffer.cpp
     GCode/CoolingBuffer.hpp
+    PrimitiveShapes.hpp
+    PrimitiveShapes.cpp
     GCode/ExclusionVolumePathCheck.cpp
     GCode/ExclusionVolumePathCheck.hpp
     GCode/ExclusionVolumeTravelAvoidance.cpp

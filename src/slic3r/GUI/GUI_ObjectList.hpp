@@ -34,6 +34,8 @@ class MenuWithSeparators;
 namespace Slic3r {
 class ConfigOptionsGroup;
 class DynamicPrintConfig;
+struct PrimitiveShape;
+class BuildVolume;
 class ModelConfig;
 class ModelObject;
 class ModelVolume;
@@ -321,6 +323,14 @@ public:
     void                load_modifier(const wxArrayString& input_files, ModelObject& model_object, std::vector<ModelVolume*>& added_volumes, ModelVolumeType type, bool from_galery = false);
     // interactive uses the size the user enters or saved as default; otherwise the shape gets its built-in default size.
     void                load_generic_subobject(const std::string& type_name, const ModelVolumeType type, bool interactive = true);
+    // Add a shape of given dimensions as a new object (type == INVALID) or as a volume of the selected object.
+    // Returns false when there is no single object to add the volume to.
+    bool                load_primitive_shape(const PrimitiveShape &shape, const ModelVolumeType type);
+    // Add a mesh as a volume of the selected object, returns false when there is no single object selected
+    bool                add_generic_volume(const std::string &type_name, const ModelVolumeType type, const std::function<TriangleMesh(const BoundingBoxf3 &)> &make_mesh);
+    // Move a newly created object to the closest place on the bed where it does not collide with other objects.
+    // It is not moved when its place is free or when there is no free place.
+    static void         move_to_free_place(ModelObject &object, const BuildVolume &build_volume);
     void                load_shape_object(const std::string &type_name, bool interactive);
     void                load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center = true);
     // One object holding one part per mesh; the parts keep their placement relative to each other.

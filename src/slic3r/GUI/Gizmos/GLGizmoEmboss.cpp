@@ -830,7 +830,7 @@ bool GLGizmoEmboss::on_init()
     return true;
 }
 
-std::string GLGizmoEmboss::on_get_name() const { return _u8L("Emboss"); }
+std::string GLGizmoEmboss::on_get_name() const { return _u8L("Emboss text"); }
 
 void GLGizmoEmboss::on_render() {
     // no volume selected

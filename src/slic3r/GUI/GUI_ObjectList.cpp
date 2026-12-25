@@ -6,6 +6,8 @@
 #include "GUI_Factories.hpp"
 //#include "GUI_ObjectLayers.hpp"
 #include "GUI_App.hpp"
+#include "libslic3r/BuildVolume.hpp"
+#include "libslic3r/PrimitiveShapes.hpp"
 #include "Shortcuts.hpp"
 #include "I18N.hpp"
 #include "Plater.hpp"
@@ -2646,9 +2648,36 @@ void ObjectList::load_generic_subobject(const std::string& type_name, const Mode
         return;
     }
 
+    if (get_selected_obj_idx() < 0)
+        return;
+
+    const std::optional<std::vector<double>> size = primitive_size(type_name, interactive);
+    if (!size)
+        return;
+
+    add_generic_volume(type_name, type, [&type_name, &size](const BoundingBoxf3 &bb) { return create_mesh(type_name, *size, bb); });
+}
+
+bool ObjectList::load_primitive_shape(const PrimitiveShape &shape, const ModelVolumeType type)
+{
+    // BBS: single snapshot
+    Plater::SingleSnapshot single(wxGetApp().plater());
+
+    const std::string type_name = PrimitiveShape::name(shape.type);
+    if (type != ModelVolumeType::INVALID)
+        return add_generic_volume(type_name, type, [&shape](const BoundingBoxf3 &) { return TriangleMesh(shape.make_mesh()); });
+
+    Plater::TakeSnapshot snapshot(wxGetApp().plater(), _u8L("Add Primitive"));
+    load_mesh_object(TriangleMesh(shape.make_mesh()), _(type_name));
+    wxGetApp().mainframe->update_title();
+    return true;
+}
+
+bool ObjectList::add_generic_volume(const std::string &type_name, const ModelVolumeType type, const std::function<TriangleMesh(const BoundingBoxf3 &)> &make_mesh)
+{
     const int obj_idx = get_selected_obj_idx();
     if (obj_idx < 0)
-        return;
+        return false;
 
     const Selection& selection = scene_selection();
     assert(obj_idx == selection.get_object_idx());
@@ -2659,11 +2688,7 @@ void ObjectList::load_generic_subobject(const std::string& type_name, const Mode
     int instance_idx = *selection.get_instance_idxs().begin();
     assert(instance_idx != -1);
     if (instance_idx == -1)
-        return;
-
-    const std::optional<std::vector<double>> size = primitive_size(type_name, interactive);
-    if (!size)
-        return;
+        return false;
 
     take_snapshot(_u8L("Add primitive"));
 
@@ -2672,7 +2697,7 @@ void ObjectList::load_generic_subobject(const std::string& type_name, const Mode
     // Bounding box of the selected instance in world coordinate system including the translation, without modifiers.
     BoundingBoxf3 instance_bb = model_object.instance_bounding_box(instance_idx);
 
-    TriangleMesh mesh = create_mesh(type_name, *size, instance_bb);
+    TriangleMesh mesh = make_mesh(instance_bb);
 
 	// Mesh will be centered when loading.
     ModelVolume *new_volume = model_object.add_volume(std::move(mesh), type);
@@ -2683,11 +2708,15 @@ void ObjectList::load_generic_subobject(const std::string& type_name, const Mode
     new_volume->set_transformation(v->get_instance_transformation().get_matrix_no_offset().inverse());
     const BoundingBoxf3 mesh_bb = new_volume->mesh().bounding_box();
     // Set the modifier position.
-    auto offset = (type_name == "Slab") ?
+    Vec3d offset = (type_name == "Slab") ?
         // Slab: Lift to print bed
 		Vec3d(0., 0., 0.5 * mesh_bb.size().z() + instance_bb.min.z() - v->get_instance_offset().z()) :
         // Translate the new modifier to be pickable: move to the left front corner of the instance's bounding box, lift to print bed.
         Vec3d(instance_bb.max.x(), instance_bb.min.y(), instance_bb.min.z()) + 0.5 * mesh_bb.size() - v->get_instance_offset();
+    if (type == ModelVolumeType::NEGATIVE_VOLUME)
+        // A negative part next to the object would have no effect.
+        // Put it on the middle of the top side, where it cuts into the object and it is still pickable.
+        offset = Vec3d(instance_bb.center().x(), instance_bb.center().y(), instance_bb.max.z()) - v->get_instance_offset();
     new_volume->set_offset(v->get_instance_transformation().get_matrix_no_offset().inverse() * offset);
 
     // BBS: backup
@@ -2729,10 +2758,11 @@ void ObjectList::load_generic_subobject(const std::string& type_name, const Mode
     wxGetApp().params_panel()->switch_to_object(true);
 
     //Show Dialog
-    if (wxGetApp().app_config->get("do_not_show_modifer_tips").empty()) {
+    if (type == ModelVolumeType::PARAMETER_MODIFIER && wxGetApp().app_config->get("do_not_show_modifer_tips").empty()) {
         TipsDialog dlg(wxGetApp().mainframe, _L("Add Modifier"), _L("Switch to per-object setting mode to edit modifier settings."), "do_not_show_modifer_tips");
         dlg.ShowModal();
     }
+    return true;
 }
 
 void ObjectList::switch_to_object_process()
@@ -2780,6 +2810,51 @@ void ObjectList::load_shape_object(const std::string &type_name, bool interactiv
     wxGetApp().mainframe->update_title();
 }
 
+void ObjectList::move_to_free_place(ModelObject &object, const BuildVolume &build_volume)
+{
+    constexpr double gap  = 5.; // [mm] between objects
+    constexpr double step = 5.; // [mm] of the searching grid
+
+    auto to_2d_box = [](const BoundingBoxf3 &bb, double offset = 0.) {
+        return BoundingBoxf(Vec2d(bb.min.x() - offset, bb.min.y() - offset), Vec2d(bb.max.x() + offset, bb.max.y() + offset));
+    };
+
+    std::vector<BoundingBoxf> occupied;
+    for (const ModelObject *other : object.get_model()->objects)
+        if (other != &object)
+            for (size_t i = 0; i < other->instances.size(); ++i)
+                occupied.push_back(to_2d_box(other->instance_bounding_box(i), gap));
+
+    const BoundingBoxf box  = to_2d_box(object.instance_bounding_box(0));
+    const BoundingBoxf bed  = build_volume.bounding_volume2d();
+    auto is_free = [&](const Vec2d &offset) {
+        BoundingBoxf moved = box;
+        moved.translate(offset);
+        return std::none_of(occupied.begin(), occupied.end(), [&moved](const BoundingBoxf &o) { return o.overlap(moved); });
+    };
+    auto is_on_bed = [&](const Vec2d &offset) {
+        return bed.contains(Vec2d(box.min + offset)) && bed.contains(Vec2d(box.max + offset));
+    };
+
+    if (is_free(Vec2d::Zero()))
+        return;
+
+    // Nearest free position of the grid
+    const int             count = int(std::ceil(std::max(bed.size().x(), bed.size().y()) / step));
+    std::optional<Vec2d>  best;
+    for (int x = -count; x <= count; ++x)
+        for (int y = -count; y <= count; ++y) {
+            const Vec2d offset(x * step, y * step);
+            if ((!best.has_value() || offset.squaredNorm() < best->squaredNorm()) && is_on_bed(offset) && is_free(offset))
+                best = offset;
+        }
+    if (best.has_value()) {
+        ModelInstance &instance = *object.instances.front();
+        instance.set_offset(instance.get_offset() + Vec3d(best->x(), best->y(), 0.));
+        object.invalidate_bounding_box();
+    }
+}
+
 void ObjectList::load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center)
 {
     load_mesh_object(std::vector<std::pair<const TriangleMesh*, wxString>>{{&mesh, name}}, name, center);
@@ -2824,6 +2899,9 @@ void ObjectList::load_mesh_object(const std::vector<std::pair<const TriangleMesh
     new_object->instances[0]->set_offset(center ? to_3d(Vec2d(empty_cell(0), empty_cell(1)), -new_object->origin_translation.z()) : bb.center());
 
     new_object->ensure_on_bed();
+    if (center)
+        // the empty cell is checked only for the center of the object
+        move_to_free_place(*new_object, wxGetApp().plater()->build_volume());
 
     //BBS init assmeble transformation
     Geometry::Transformation t = new_object->instances[0]->get_transformation();

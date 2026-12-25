@@ -642,6 +642,10 @@ bool GLToolbar::on_mouse(wxMouseEvent& evt, GLCanvas3D& parent)
             m_mouse_capture.left = true;
             m_mouse_capture.parent = &parent;
             processed = true;
+            // An opened panel must not block the other buttons, close it first.
+            if (m_type == Normal && m_pressed_toggable_id != -1 && item_id != -2 && item_id != m_pressed_toggable_id &&
+                !m_items[item_id]->is_separator() && !m_items[item_id]->is_disabled())
+                do_action(GLToolbarItem::Left, m_pressed_toggable_id, parent, false);
             if (item_id != -2 && !m_items[item_id]->is_separator() && !m_items[item_id]->is_disabled() &&
                 (m_pressed_toggable_id == -1 || m_items[item_id]->get_last_action_type() == GLToolbarItem::Left)) {
                 // mouse is inside an icon
@@ -1418,7 +1422,7 @@ void GLToolbar::render_horizontal(const GLCanvas3D& parent, GLToolbarItem::EType
         right = left + width * 0.5;
     const float bottom = top - height;
 
-    if (draw_icons)
+    if (draw_icons && parent.get_toolbar_top_margin() == 0.f)
         render_background(left, top, right, bottom, border_w, border_h);
 
     left += border_w;
@@ -1621,7 +1625,8 @@ bool GLToolbar::update_items_enabled_state()
     {
         GLToolbarItem* item = m_items[i];
         ret |= item->update_enabled_state();
-        if (item->is_enabled() && (m_pressed_toggable_id != -1) && (m_pressed_toggable_id != i))
+        // In a toolbar with panels the other items stay enabled, click on them closes the opened panel (see on_mouse).
+        if (m_type != Normal && item->is_enabled() && (m_pressed_toggable_id != -1) && (m_pressed_toggable_id != i))
         {
             ret = true;
             item->set_state(GLToolbarItem::Disabled);

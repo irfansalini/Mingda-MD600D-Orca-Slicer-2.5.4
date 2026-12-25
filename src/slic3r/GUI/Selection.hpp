@@ -316,6 +316,8 @@ public:
     const GLVolume* get_volume(unsigned int volume_idx) const;
     const GLVolume* get_first_volume() const { return get_volume(*m_list.begin()); }
     GLVolume* get_volume(unsigned int volume_idx);
+    // All volumes of the canvas, not only the selected ones
+    const GLVolumePtrs* get_volumes() const { return m_volumes; }
 
     const ObjectIdxsToInstanceIdxsMap& get_content() const { return m_cache.content; }
 

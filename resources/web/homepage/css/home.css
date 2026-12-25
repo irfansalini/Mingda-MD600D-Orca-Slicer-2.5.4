@@ -1147,3 +1147,119 @@ body.cloud-mode #LeftBoard
 	cursor: pointer!important;
 	pointer-events: auto!important;
 }
+
+/*-------- Visual refresh --------*/
+body
+{
+	background-color: #F5F7F8;
+}
+
+#ContentBoard
+{
+	box-sizing: border-box;
+	padding: 14px 40px;
+}
+
+#Hero
+{
+	flex: 0 0 180px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	overflow: hidden;
+	padding: 0px 48px;
+	border-radius: 16px;
+	color: #fff;
+	background: linear-gradient(115deg, #00796B 0%, #009688 48%, #2BB5A6 100%);
+}
+
+#HeroBrand
+{
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 3px;
+	opacity: 0.85;
+	margin-bottom: 10px;
+}
+
+#HeroTitle
+{
+	font-size: 30px;
+	line-height: 38px;
+	font-weight: 700;
+}
+
+#HeroArt
+{
+	height: 180px;
+	flex: 0 0 320px;
+}
+
+.MenuItem
+{
+	background-color: #fff;
+	border-color: #E3E8EA;
+	transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+
+.MenuItem:hover
+{
+	background-color: #fff;
+	border-color: #009688;
+	box-shadow: 0px 6px 18px rgba(0, 77, 70, 0.12);
+	transform: translateY(-2px);
+}
+
+.MenuDesc, .FileDate
+{
+	color: #6B7780;
+	font-size: 14px;
+}
+
+.FileItem
+{
+	box-sizing: border-box;
+	width: 202px;
+	padding: 8px;
+	margin: 8px 16px 8px 0px;
+	border: 1px solid #E3E8EA;
+	border-radius: 12px;
+	background-color: #fff;
+	transition: border-color .15s, box-shadow .15s;
+}
+
+.FileItem:hover
+{
+	border-color: #009688;
+	box-shadow: 0px 6px 18px rgba(0, 77, 70, 0.12);
+}
+
+.FileImg
+{
+	background-color: #EEF2F3;
+}
+
+.FileName
+{
+	margin-top: 8px;
+	font-weight: 600;
+}
+
+.CT_Item:hover
+{
+	background-color: #009688;
+}
+
+.ZScrol::-webkit-scrollbar-thumb
+{
+	-webkit-box-shadow: none;
+	box-shadow: none;
+	background-color: #C3CBCE;
+}
+
+.ZScrol::-webkit-scrollbar-track
+{
+	-webkit-box-shadow: none;
+	box-shadow: none;
+	background: transparent;
+}

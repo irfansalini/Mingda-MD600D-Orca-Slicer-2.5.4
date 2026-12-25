@@ -24,6 +24,7 @@
 #include "slic3r/GUI/IMSlider.hpp"
 #include "libslic3r/Preset.hpp"
 #include "libslic3r/Model.hpp"
+#include "libslic3r/PrimitiveShapes.hpp"
 #include <memory>
 #include "slic3r/GUI/SceneRaycaster.hpp"
 #include "slic3r/GUI/Camera.hpp"
@@ -192,8 +193,11 @@ using namespace std::string_view_literals;
 
 static constexpr const float TRACKBALLSIZE = 0.8f;
 
-static Slic3r::ColorRGBA DEFAULT_BG_LIGHT_COLOR      = { 0.906f, 0.906f, 0.906f, 1.0f };
-static Slic3r::ColorRGBA DEFAULT_BG_LIGHT_COLOR_DARK = { 0.329f, 0.329f, 0.353f, 1.0f };
+static Slic3r::ColorRGBA DEFAULT_BG_LIGHT_COLOR      = { 0.835f, 0.867f, 0.878f, 1.0f };
+static Slic3r::ColorRGBA DEFAULT_BG_LIGHT_COLOR_DARK = { 0.145f, 0.157f, 0.173f, 1.0f };
+// upper color of the background gradient
+static Slic3r::ColorRGBA DEFAULT_BG_TOP_COLOR        = { 0.961f, 0.969f, 0.973f, 1.0f };
+static Slic3r::ColorRGBA DEFAULT_BG_TOP_COLOR_DARK   = { 0.275f, 0.290f, 0.310f, 1.0f };
 static Slic3r::ColorRGBA ERROR_BG_LIGHT_COLOR        = { 0.753f, 0.192f, 0.039f, 1.0f };
 static Slic3r::ColorRGBA ERROR_BG_LIGHT_COLOR_DARK   = { 0.753f, 0.192f, 0.039f, 1.0f };
 
@@ -383,7 +387,7 @@ void GLCanvas3D::LayersEditing::render_variable_layer_height_dialog(GLCanvas3D& 
     }
     x = std::max(x, 0.0f);
 
-    imgui.set_next_window_pos(x, canvas.m_main_toolbar.get_height(), ImGuiCond_Always, 0.0f, 0.0f);
+    imgui.set_next_window_pos(x, canvas.get_toolbar_bottom(), ImGuiCond_Always, 0.0f, 0.0f);
 
     imgui.push_toolbar_style(canvas.get_scale());
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f * canvas.get_scale(), 4.0f * canvas.get_scale()));
@@ -469,7 +473,7 @@ void GLCanvas3D::LayersEditing::render_variable_layer_height_dialog(GLCanvas3D& 
         {_L("Mouse wheel"),                _L("Increase/decrease edit area")}
     };
 
-    float y = canvas.m_main_toolbar.get_height();
+    float y = canvas.get_toolbar_bottom();
     GLGizmoUtils::render_tooltip_button(&imgui, canvas, shortcuts, x, y);
 
     ImGui::SameLine();
@@ -2743,7 +2747,7 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
 	        tooltip = m_gizmos.get_tooltip();
 
 	    if (tooltip.empty())
-	        tooltip = m_main_toolbar.get_tooltip();
+	        tooltip = m_main_toolbar.is_item_pressed("shapes") ? std::string() : m_main_toolbar.get_tooltip();
 
         //BBS: GUI refactor: GLToolbar
         if (tooltip.empty())
@@ -4163,7 +4167,7 @@ void GLCanvas3D::on_char(wxKeyEvent& evt)
 
     //BBS: add orient deactivate logic
     if (keyCode == WXK_ESCAPE
-        && (_deactivate_arrange_menu() || _deactivate_orient_menu()))
+        && (_deactivate_arrange_menu() || _deactivate_orient_menu() || _deactivate_shapes_menu()))
         return;
 
     if (m_gizmos.on_char(evt))
@@ -5037,6 +5041,7 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
         if (m_gizmos.is_running()) {
             _deactivate_arrange_menu();
             _deactivate_orient_menu();
+            _deactivate_shapes_menu();
             _deactivate_layersediting_menu();
         }
         if (wxWindow::FindFocus() != m_canvas)
@@ -5170,6 +5175,7 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
 
         //BBS: add orient deactivate logic
         if (!m_gizmos.on_mouse(evt)) {
+            // NOTE: the shapes menu stays opened, so that an object to add the shape to can be selected
             if (_deactivate_arrange_menu() || _deactivate_orient_menu())
                 return;
         }
@@ -6713,7 +6719,7 @@ bool GLCanvas3D::_render_orient_menu(float left, float right, float bottom, floa
 #if BBS_TOOLBAR_ON_TOP
     const float x = (1 + left) * canvas_w / 2;
     ImGuiWrapper::push_toolbar_style(get_scale());
-    imgui->set_next_window_pos(x, m_main_toolbar.get_height(), ImGuiCond_Always, 0.5f, 0.0f);
+    imgui->set_next_window_pos(x, get_toolbar_bottom(), ImGuiCond_Always, 0.5f, 0.0f);
 #else
     const float x = canvas_w - m_main_toolbar.get_width();
     const float y = 0.5f * canvas_h - top * float(wxGetApp().plater()->get_camera().get_zoom());
@@ -6785,7 +6791,150 @@ bool GLCanvas3D::_render_orient_menu(float left, float right, float bottom, floa
     return settings_changed;
 }
 
-//BBS: GUI refactor: adjust main toolbar position
+void GLCanvas3D::_render_shapes_menu()
+{
+    if (m_gizmos.get_current_type() != GLGizmosManager::Undefined) {
+        // A gizmo was opened by other way than by the toolbar (e.g. finished creation of a text), show only its window.
+        wxGetApp().CallAfter([this]() { _deactivate_shapes_menu(); });
+        return;
+    }
+
+    ImGuiWrapper *imgui = wxGetApp().imgui();
+    ShapesMenu   &menu  = m_shapes_menu;
+
+    if (menu.shapes.empty()) {
+        const double size = std::max(1., std::round(get_size_proportional_to_max_bed_size(0.1)));
+        for (int i = 0; i < int(PrimitiveType::Count); ++i)
+            menu.shapes.emplace_back(PrimitiveShape::make_default(PrimitiveType(i), size));
+    }
+
+    const float    scale     = get_scale();
+    const float    tile      = 52.f * scale;
+    const float    gap       = 6.f * scale;
+    const int      columns   = 5;
+    const float    width     = columns * tile + (columns - 1) * gap;
+    const unsigned icon_size = unsigned(32.f * scale);
+
+    if (menu.icons.empty() || menu.icons_dark != m_is_dark || menu.icons_size != icon_size) {
+        for (ImTextureID id : menu.icons)
+            if (id != nullptr) {
+                GLuint texture_id = GLuint(intptr_t(id));
+                glsafe(::glDeleteTextures(1, &texture_id));
+            }
+        menu.icons.assign(menu.shapes.size(), nullptr);
+        for (size_t i = 0; i < menu.shapes.size(); ++i) {
+            const std::string file = resources_dir() + "/images/shape_" + boost::algorithm::to_lower_copy(std::string(PrimitiveShape::name(menu.shapes[i].type))) +
+                                     (m_is_dark ? "_dark.svg" : ".svg");
+            if (!IMTexture::load_from_svg_file(file, icon_size, icon_size, menu.icons[i]))
+                BOOST_LOG_TRIVIAL(error) << "Failed to load icon of a shape: " << file;
+        }
+        menu.icons_dark = m_is_dark;
+        menu.icons_size = icon_size;
+    }
+
+    const float x = (1.f + m_main_toolbar.get_item("shapes")->render_left_pos) * float(get_canvas_size().get_width()) / 2.f;
+    imgui->set_next_window_pos(x, get_toolbar_bottom(), ImGuiCond_Always, 0.0f, 0.0f);
+
+    ImGuiWrapper::push_toolbar_style(scale);
+    imgui->begin(_L("Add shape"), ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    if (ImGui::IsWindowAppearing())
+        // The first frame of a new window only measures its size, nothing is shown without the next one.
+        imgui->set_requires_extra_frame();
+
+    // grid of the shapes
+    imgui->text(_L("Shape"));
+    ImDrawList *draw_list = ImGui::GetWindowDrawList();
+    const ImU32 accent    = ImGui::GetColorU32(ImGuiWrapper::COL_ORCA);
+    const ImU32 hover     = ImGui::GetColorU32(m_is_dark ? ImVec4(1.f, 1.f, 1.f, 0.08f) : ImVec4(0.f, 0.f, 0.f, 0.05f));
+    const ImU32 selected  = ImGui::GetColorU32(ImVec4(0.f, 150.f / 255.f, 136.f / 255.f, m_is_dark ? 0.25f : 0.12f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+    for (int i = 0; i < int(menu.shapes.size()); ++i) {
+        if (i % columns != 0)
+            ImGui::SameLine();
+        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        const ImVec2 end(pos.x + tile, pos.y + tile);
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##shape", ImVec2(tile, tile)))
+            menu.selected = i;
+        ImGui::PopID();
+        const float rounding = 4.f * scale;
+        if (menu.selected == i) {
+            draw_list->AddRectFilled(pos, end, selected, rounding);
+            draw_list->AddRect(pos, end, accent, rounding, 0, 1.5f * scale);
+        } else if (ImGui::IsItemHovered())
+            draw_list->AddRectFilled(pos, end, hover, rounding);
+        if (ImGui::IsItemHovered())
+            imgui->tooltip(_(PrimitiveShape::name(menu.shapes[i].type)), 20.f * imgui->scaled(1.f));
+        if (menu.icons[i] != nullptr) {
+            const float border = 0.5f * (tile - float(icon_size));
+            draw_list->AddImage(menu.icons[i], ImVec2(pos.x + border, pos.y + border), ImVec2(end.x - border, end.y - border));
+        }
+    }
+    ImGui::PopStyleVar();
+    ImGui::Separator();
+
+    // dimensions
+    PrimitiveShape                    &shape  = menu.shapes[menu.selected];
+    const std::vector<PrimitiveParam> &params = PrimitiveShape::params(shape.type);
+    const float input_width = 80.f * scale;
+    const float input_left  = 150.f * scale;
+    bool        editing     = false;
+    imgui->text(_(PrimitiveShape::name(shape.type)));
+    for (size_t i = 0; i < params.size(); ++i) {
+        ImGui::PushID(int(i) + 1000 * (menu.selected + 1));
+        ImGui::AlignTextToFramePadding();
+        imgui->text(_(params[i].label));
+        ImGui::SameLine(input_left);
+        ImGui::PushItemWidth(input_width);
+        ImGui::BBLInputDouble("##value", &shape.values[i], 0., 0., params[i].is_count ? "%.0f" : "%.2f");
+        editing |= ImGui::IsItemActive();
+        ImGui::PopItemWidth();
+        if (!params[i].is_count) {
+            ImGui::SameLine();
+            imgui->text(_L("mm"));
+        }
+        ImGui::PopID();
+    }
+    if (!editing)
+        // do not fight with the user during typing
+        shape.sanitize();
+    ImGui::Separator();
+
+    // purpose of the shape
+    const bool can_add_volume = !m_selection.is_empty() && !m_selection.is_wipe_tower() && wxGetApp().obj_list()->get_selected_obj_idx() >= 0;
+    if (!can_add_volume)
+        menu.volume_type = ModelVolumeType::INVALID;
+    const std::pair<ModelVolumeType, wxString> types[] = {
+        { ModelVolumeType::INVALID,            _L("New object") },
+        { ModelVolumeType::MODEL_PART,         _L("Part of selected object") },
+        { ModelVolumeType::NEGATIVE_VOLUME,    _L("Negative part (cuts a hole)") },
+        { ModelVolumeType::PARAMETER_MODIFIER, _L("Modifier") }
+    };
+    imgui->text(_L("Add as"));
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, ImGuiWrapper::COL_ORCA);
+    for (const auto &type : types) {
+        const bool disabled = type.first != ModelVolumeType::INVALID && !can_add_volume;
+        imgui->disabled_begin(disabled);
+        if (imgui->radio_button(type.second, menu.volume_type == type.first) && !disabled)
+            menu.volume_type = type.first;
+        imgui->disabled_end();
+    }
+    ImGui::PopStyleColor();
+    if (!can_add_volume)
+        imgui->text_colored(ImGuiWrapper::COL_GREY_LIGHT, _L("Select an object to add the shape to it."));
+
+    // actions, postponed because the scene must not be changed during rendering
+    ImGuiWrapper::push_confirm_button_style();
+    if (imgui->button(_L("Add"), width, 30.f * scale)) {
+        shape.sanitize();
+        wxGetApp().CallAfter([shape, type = menu.volume_type]() { wxGetApp().obj_list()->load_primitive_shape(shape, type); });
+    }
+    ImGuiWrapper::pop_confirm_button_style();
+
+    imgui->end();
+    ImGuiWrapper::pop_toolbar_style();
+}
+
 void GLCanvas3D::_render_arrange_menu(float left, float right, float bottom, float top)
 {
     ImGuiWrapper *imgui = wxGetApp().imgui();
@@ -6798,7 +6947,7 @@ void GLCanvas3D::_render_arrange_menu(float left, float right, float bottom, flo
 #if BBS_TOOLBAR_ON_TOP
     float left_pos = m_main_toolbar.get_item("arrange")->render_left_pos;
     const float x = (1 + left_pos) * canvas_w / 2;
-    imgui->set_next_window_pos(x, m_main_toolbar.get_height(), ImGuiCond_Always, 0.0f, 0.0f);
+    imgui->set_next_window_pos(x, get_toolbar_bottom(), ImGuiCond_Always, 0.0f, 0.0f);
 
 #else
     const float x = canvas_w - m_main_toolbar.get_width();
@@ -7563,6 +7712,9 @@ void GLCanvas3D::_switch_toolbars_icon_filename()
         item = m_main_toolbar.get_item("add");
         item->set_icon_filename(m_is_dark ? "toolbar_open_dark.svg" : "toolbar_open.svg");
 
+        item = m_main_toolbar.get_item("shapes");
+        item->set_icon_filename(m_is_dark ? "toolbar_shapes_dark.svg" : "toolbar_shapes.svg");
+
         item = m_main_toolbar.get_item("addplate");
         item->set_icon_filename(m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg");
 
@@ -7673,6 +7825,22 @@ bool GLCanvas3D::_init_main_toolbar()
     item.enabling_callback = []()->bool {return wxGetApp().plater()->can_add_model(); };
     if (!m_main_toolbar.add_item(item))
         return false;
+
+    item.name = "shapes";
+    item.icon_filename = m_is_dark ? "toolbar_shapes_dark.svg" : "toolbar_shapes.svg";
+    item.tooltip = _utf8(L("Add shape"));
+    item.sprite_id++;
+    item.left.toggable = true;
+    item.left.action_callback = []() {};
+    item.left.render_callback = [this](float, float, float, float) {
+        if (m_canvas != nullptr)
+            _render_shapes_menu();
+    };
+    item.enabling_callback = []()->bool { return wxGetApp().plater()->can_add_model(); };
+    if (!m_main_toolbar.add_item(item))
+        return false;
+    item.left.toggable = false;
+    item.left.render_callback = GLToolbarItem::Default_Render_Callback;
 
     item.name = "addplate";
     item.icon_filename = m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg";
@@ -9037,7 +9205,7 @@ void GLCanvas3D::_render_background()
     GLShaderProgram* shader = wxGetApp().get_shader("background");
     if (shader != nullptr) {
         shader->start_using();
-        shader->set_uniform("top_color", bottom_color);
+        shader->set_uniform("top_color", use_error_color ? bottom_color : (m_is_dark ? DEFAULT_BG_TOP_COLOR_DARK : DEFAULT_BG_TOP_COLOR));
         shader->set_uniform("bottom_color", bottom_color);
         m_background.render();
         shader->stop_using();
@@ -10315,6 +10483,7 @@ void GLCanvas3D::_render_overlay_toolbars()
 {
     glsafe(::glDisable(GL_DEPTH_TEST));
 
+    _render_toolbar_background();
     _render_separator_toolbar_right();
     _render_separator_toolbar_left();
     _render_main_toolbar();
@@ -10513,7 +10682,7 @@ float GLCanvas3D::get_top_toolbar_height() const
 int GLCanvas3D::get_main_toolbar_offset() const
 {
     const float cnv_width              = get_canvas_size().get_width();
-    const float collapse_toolbar_width = get_collapse_toolbar_width() * 2;
+    const float collapse_toolbar_width = get_collapse_toolbar_width() * 1.2f;
     const float toolbar_total_width    = get_top_toolbar_width() + collapse_toolbar_width;
 
     if (cnv_width < toolbar_total_width) {
@@ -10526,13 +10695,88 @@ int GLCanvas3D::get_main_toolbar_offset() const
 
 //BBS: GUI refactor: GLToolbar adjust
 //when rendering, {0, 0} is at the center, left-up is -0.5, 0.5, right-up is 0.5, -0.5
+float GLCanvas3D::get_toolbar_top_margin() const
+{
+    // Only the toolbar of the 3D editor floats above the scene
+    return m_main_toolbar.is_enabled() ? 0.2f * m_main_toolbar.get_height() : 0.f;
+}
+
+float GLCanvas3D::get_toolbar_bottom() const
+{
+    const float margin = get_toolbar_top_margin();
+    return m_main_toolbar.get_height() + 2.f * margin;
+}
+
+void GLCanvas3D::_render_toolbar_background()
+{
+    if (!m_main_toolbar.is_enabled())
+        return;
+
+    // One rounded card with a soft shadow is shared by the main toolbar, gizmos and assembly toolbar.
+    const Size  cnv_size = get_canvas_size();
+    const float cnv_w    = (float) cnv_size.get_width();
+    const float cnv_h    = (float) cnv_size.get_height();
+    if (cnv_w <= 0.f || cnv_h <= 0.f)
+        return;
+
+    const float height = m_main_toolbar.get_height();
+    const float pad    = 0.12f * height;
+    const float left   = get_main_toolbar_offset() - pad;
+    const float right  = get_main_toolbar_offset() + m_main_toolbar.get_width() + m_separator_toolbar.get_width() +
+                         m_gizmos.get_scaled_total_width() + m_assemble_view_toolbar.get_width() + pad;
+    const float top    = get_toolbar_top_margin();
+
+    GLShaderProgram *shader = wxGetApp().get_shader("flat");
+    if (shader == nullptr)
+        return;
+
+    auto render_card = [&](float grow, float shift_y, const ColorRGBA &color) {
+        const Vec2f min(left - grow, top - grow + shift_y);
+        const Vec2f max(right + grow, top + height + grow + shift_y);
+        const float radius = 0.22f * height + grow;
+
+        GLModel::Geometry data;
+        data.format = { GLModel::Geometry::EPrimitiveType::TriangleFan, GLModel::Geometry::EVertexLayout::P2 };
+        data.color  = color;
+        auto add_vertex = [&](const Vec2f &p) {
+            data.add_vertex(Vec2f(2.f * p.x() / cnv_w - 1.f, 1.f - 2.f * p.y() / cnv_h));
+            data.add_index((unsigned int) data.vertices_count() - 1);
+        };
+        constexpr int steps = 8;
+        const Vec2f   centers[4] = {{max.x() - radius, max.y() - radius}, {min.x() + radius, max.y() - radius},
+                                    {min.x() + radius, min.y() + radius}, {max.x() - radius, min.y() + radius}};
+        // counter clockwise on the screen
+        for (int corner = 3; corner >= 0; --corner)
+            for (int i = steps; i >= 0; --i) {
+                const float angle = 0.5f * float(PI) * (float(corner) + float(i) / float(steps));
+                add_vertex(centers[corner] + radius * Vec2f(std::cos(angle), std::sin(angle)));
+            }
+
+        GLModel model;
+        model.init_from(std::move(data));
+        model.render();
+    };
+
+    glsafe(::glEnable(GL_BLEND));
+    glsafe(::glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
+    shader->start_using();
+    shader->set_uniform("view_model_matrix", Transform3d::Identity());
+    shader->set_uniform("projection_matrix", Transform3d::Identity());
+    const float shadow_alpha = m_is_dark ? 0.06f : 0.025f;
+    for (int i = 5; i > 0; --i)
+        render_card(float(i) * 0.03f * height, 0.05f * height, ColorRGBA(0.f, 0.f, 0.f, shadow_alpha));
+    render_card(0.f, 0.f, m_is_dark ? ColorRGBA(0.176f, 0.176f, 0.192f, 1.f) : ColorRGBA(1.f, 1.f, 1.f, 1.f));
+    shader->stop_using();
+    glsafe(::glDisable(GL_BLEND));
+}
+
 void GLCanvas3D::_render_main_toolbar()
 {
     if (!m_main_toolbar.is_enabled())
         return;
 
     const Size cnv_size = get_canvas_size();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - get_toolbar_top_margin();
 
     const float left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     m_main_toolbar.set_position(top, left);
@@ -11028,7 +11272,7 @@ void GLCanvas3D::_render_plate_switcher()
     const float   spacing   = 8.f * sc;
     const float   rounding  = 4.f * sc;
     const float   scrollbar = PLATE_TOOLBAR_SCROLLBAR * sc;
-    const float   top       = std::max(m_main_toolbar.get_height(), m_gizmos.get_scaled_total_height()) + CANVAS_TOOLBAR_MARGIN * sc;
+    const float   top       = std::max(get_toolbar_bottom(), m_gizmos.get_scaled_total_height()) + CANVAS_TOOLBAR_MARGIN * sc;
     const float   content_h = plate_count * (btn_size.y + spacing) - spacing + 2.f * padding.y;
     const float   max_h     = std::max(btn_size.y + 2.f * padding.y, float(get_canvas_size().get_height()) - top - (canvas_corner_height() + CANVAS_TOOLBAR_MARGIN) * sc);
     // As in the Preview plate toolbar, the scrollbar shows only while the mouse is over the column.
@@ -11103,7 +11347,7 @@ void GLCanvas3D::_render_assemble_view_toolbar() const
     const Size cnv_size = get_canvas_size();
     const float gizmo_width = m_gizmos.get_scaled_total_width();
     const float separator_width = m_separator_toolbar.get_width();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - get_toolbar_top_margin();
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width() + gizmo_width + separator_width);
 
@@ -11531,7 +11775,7 @@ void GLCanvas3D::_render_separator_toolbar_right() const
     const Size cnv_size = get_canvas_size();
     const float gizmo_width = m_gizmos.get_scaled_total_width();
     const float separator_width = m_separator_toolbar.get_width();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - get_toolbar_top_margin();
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width() + gizmo_width + separator_width / 2);
 
@@ -11545,7 +11789,7 @@ void GLCanvas3D::_render_separator_toolbar_left() const
         return;
 
     const Size cnv_size = get_canvas_size();
-    const float top = 0.5f * (float)cnv_size.get_height();
+    const float top = 0.5f * (float)cnv_size.get_height() - get_toolbar_top_margin();
     const float main_toolbar_left = -0.5f * cnv_size.get_width() + get_main_toolbar_offset();
     const float left = main_toolbar_left + (m_main_toolbar.get_width());
 
@@ -12956,6 +13200,16 @@ void GLCanvas3D::_update_selection_from_hover()
     m_gizmos.update_data();
     post_event(SimpleEvent(EVT_GLCANVAS_OBJECT_SELECT));
     m_dirty = true;
+}
+
+bool GLCanvas3D::_deactivate_shapes_menu()
+{
+    if (m_main_toolbar.is_item_pressed("shapes")) {
+        m_main_toolbar.force_left_action(m_main_toolbar.get_item_id("shapes"), *this);
+        return true;
+    }
+
+    return false;
 }
 
 bool GLCanvas3D::_deactivate_arrange_menu()

@@ -1,5 +1,6 @@
 #include "CloudProvider.hpp"
 #include "ExportPresetBundleDialog.hpp"
+#include "Widgets/SideButton.hpp"
 #include "ICloudServiceAgent.hpp"
 #include "IPrinterAgent.hpp"
 #include "OrcaCloudServiceAgent.hpp"
@@ -4688,6 +4689,10 @@ void GUI_App::UpdateDarkUI(wxWindow* window, bool highlited/* = false*/, bool ju
         if (btn->GetWindowStyleFlag() & wxBU_AUTODRAW)
             return;
     }
+
+    // Colors of SideButton are managed by the button itself
+    if (dynamic_cast<SideButton*>(window) != nullptr)
+        return;
 
 
     /*if (m_is_dark_mode != dark_mode() )

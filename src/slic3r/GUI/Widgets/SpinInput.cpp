@@ -73,6 +73,7 @@ void SpinInput::Create(wxWindow *parent,
                      int min, int max, int initial, int step)
 {
     StaticBox::Create(parent, wxID_ANY, pos, size);
+    radius = FromDIP(6);
     SetFont(Label::Body_12);
     wxWindow::SetLabel(label);
     state_handler.attach({&label_color, &text_color});
