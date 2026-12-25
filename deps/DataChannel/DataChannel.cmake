@@ -17,6 +17,9 @@ else()
         GIT_REPOSITORY https://github.com/paullouisageneau/libdatachannel.git
         GIT_TAG v0.24.5
         GIT_SHALLOW ON
+        # json is used by the examples and libsrtp by the media transport, both are disabled.
+        # json also holds file names which are too long for Windows.
+        GIT_SUBMODULES deps/plog deps/usrsctp deps/libjuice
         GIT_SUBMODULES_RECURSE ON
     )
 endif()

@@ -561,12 +561,15 @@ jobs:
         env:
           ORCA_SIGN_TOKEN: ${{ steps.codesign_auth.outputs.access_token }}
         run: |
-          cpack -G NSIS
+          # Staged in a short directory: makensis cannot open files whose path exceeds 260 characters.
+          $stage = "$(Split-Path -Qualifier $env:GITHUB_WORKSPACE)/pack"
+          cpack -G NSIS -B $stage
           if ($LASTEXITCODE -ne 0) {
             # makensis writes its errors, and the signing hook's output, only to this log.
-            Get-Content _CPack_Packages/*/NSIS/NSISOutput.log -Tail 80
+            Get-Content $stage/_CPack_Packages/*/NSIS/NSISOutput.log -Tail 80
             exit 1
           }
+          Move-Item $stage/MINGDA-Slicer_Windows_Installer_*.exe .
 
       # Checks the shipped files, the installer, the payload inside it (7-Zip unpacks NSIS
       # installers) and the uninstaller a silent install writes.
