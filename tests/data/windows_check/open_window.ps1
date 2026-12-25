@@ -7,6 +7,9 @@ $model = (Resolve-Path "$env:DATA/block.stl").Path
 gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa
 7z x -y -omesa (Get-ChildItem mesa -Filter *.7z).FullName | Out-Null
 
+# Its other drivers need a graphics card or fail with the basic one of the runner.
+$env:GALLIUM_DRIVER = 'llvmpipe'
+
 function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] $file) {
     "===== $name"
     Remove-Item "$env:APP\opengl32.dll", "$env:APP\libgallium_wgl.dll" -ErrorAction SilentlyContinue
@@ -33,13 +36,12 @@ function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] 
     "PNG-BEGIN $name"
     [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$name.png")) -split '(.{4000})' | Where-Object { $_ }
     'PNG-END'
-    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 -ErrorAction SilentlyContinue }
+    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 12 -ErrorAction SilentlyContinue }
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "--- event $($_.ProviderName)"; $_.Message }
     taskkill /F /T /IM mingda-slicer.exe 2>&1 | Out-Null
     Start-Sleep 3
 }
 
-Test-Window 'first-start-model' $true $false $model
-Test-Window 'configured' $true $true ''
 Test-Window 'configured-model' $true $true $model
-Test-Window 'no-graphics' $false $true ''
+Test-Window 'first-start' $true $false ''
+Test-Window 'no-graphics' $false $true $model
