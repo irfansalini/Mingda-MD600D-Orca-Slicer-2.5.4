@@ -1,0 +1,38 @@
+name: Build Windows
+
+# Builds the MINGDA Slicer installer (.exe) and the portable version for 64-bit Windows.
+# Results are listed under "Artifacts" on the page of a finished run.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'deps/**'
+      - 'deps_src/**'
+      - 'cmake/**'
+      - 'src/**'
+      - '**/CMakeLists.txt'
+      - 'version.inc'
+      - 'localization/**'
+      - 'resources/**'
+      - 'build_win.bat'
+      - 'scripts/build_preset_cache.*'
+      - '.github/workflows/build_*.yml'
+  workflow_dispatch:
+
+concurrency:
+  # A newer change replaces a waiting build; the running one finishes, so that its caches are saved.
+  group: build-windows-${{ github.ref }}
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: windows-latest
+      arch: x64
+      compiler: clang
