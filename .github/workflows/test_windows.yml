@@ -64,28 +64,7 @@ jobs:
 
       - name: Open the main window
         if: success() || failure()
-        run: |
-          # The runner has no graphics card, so Mesa draws the 3D view.
-          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa
-          7z x -y -omesa (Get-ChildItem mesa -Filter *.7z).FullName | Out-Null
-          Copy-Item mesa/x64/opengl32.dll, mesa/x64/libgallium_wgl.dll $env:APP
-          New-Item -ItemType Directory -Force "$env:APPDATA\MINGDA-Slicer" | Out-Null
-          Copy-Item "$env:DATA/MINGDA-Slicer.conf" "$env:APPDATA\MINGDA-Slicer"
-          $p = Start-Process -PassThru -FilePath "$env:APP\mingda-slicer.exe" -ArgumentList "$PWD\$env:DATA\block.stl"
-          Start-Sleep 75
-          $p.Refresh()
-          "still running: $(-not $p.HasExited)   window: $($p.MainWindowTitle)"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $picture.Save("$PWD\window.png")
-          # Also in the log, for tools which cannot download artifacts.
-          'PNG-BEGIN'
-          [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\window.png")) -split '(.{4000})' | Where-Object { $_ }
-          'PNG-END'
-          Get-ChildItem "$env:APPDATA\MINGDA-Slicer\log" -ErrorAction SilentlyContinue | Select-Object -Last 1 | Get-Content | Select-String '\[(error|fatal)\]' | Select-Object -First 30
-          if ($p.HasExited) { throw "The application closed with exit code $($p.ExitCode)." }
+        run: ./tests/data/windows_check/open_window.ps1
 
       - name: Keep the picture and the G-code
         if: success() || failure()
@@ -93,5 +72,5 @@ jobs:
         with:
           name: windows-test
           path: |
-            window.png
+            *.png
             out

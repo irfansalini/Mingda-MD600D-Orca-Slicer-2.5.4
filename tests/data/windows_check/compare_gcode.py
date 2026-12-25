@@ -2,6 +2,7 @@
 
 usage: compare_gcode.py reference.gcode.gz result.gcode
 """
+import difflib
 import gzip
 import re
 import sys
@@ -36,12 +37,19 @@ def same(a, b):
 
 ref, ref_settings = load(sys.argv[1])
 new, new_settings = load(sys.argv[2])
+progress = [sum(line.startswith("M73") for line in lines) for lines in (ref, new)]
+# M73 only sets the shown progress. Its place depends on the last digits of the time estimate.
+ref = [line for line in ref if not line.startswith("M73")]
+new = [line for line in new if not line.startswith("M73")]
 other = [k for k in ref_settings if new_settings.get(k) != ref_settings[k]]
-different = [(i, a, b) for i, (a, b) in enumerate(zip(ref, new)) if not same(a, b)]
-print(f"commands: reference {len(ref)}, result {len(new)}, different {len(different)}")
 print(f"settings: reference {len(ref_settings)}, different {len(other)}")
 for key in other[:20]:
     print(f"  {key}: {ref_settings[key][:80]} | {str(new_settings.get(key))[:80]}")
-for i, a, b in different[:15]:
-    print(f"  {i}: {a} | {b}")
-sys.exit(1 if different or len(ref) != len(new) else 0)
+print(f"commands: reference {len(ref)}, result {len(new)}, progress lines {progress}")
+exact = sum(a == b for a, b in zip(ref, new))
+different = [(i, a, b) for i, (a, b) in enumerate(zip(ref, new)) if not same(a, b)]
+print(f"identical {exact}, beyond rounding {len(different)}")
+if different or len(ref) != len(new):
+    for line in list(difflib.unified_diff(ref, new, lineterm="", n=2))[:60]:
+        print("  " + line)
+    sys.exit(1)
