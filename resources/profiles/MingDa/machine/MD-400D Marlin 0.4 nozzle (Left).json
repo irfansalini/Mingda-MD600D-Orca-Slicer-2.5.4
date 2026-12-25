@@ -87,7 +87,6 @@
 	"wipe": [
 		"1"
 	],
-	"enable_prime_tower": "0",
 	"ams_extruders_count": [
 		"1",
 		"1"

@@ -48,7 +48,7 @@
 		"0.12"
 	],
 	"nozzle_diameter": [
-		"0.6"
+		"1.0"
 	],
 	"retract_before_wipe": [
 		"0%"

@@ -141,7 +141,6 @@
 	"toolchange_gcode": "; layer [layer_num] tool change",
 	"layer_change_gcode": ";AFTER_LAYER_CHANGE\n;[layer_z]\nG92 E0",
 	"scan_first_layer": "0",
-	"enable_prime_tower": "1",
 	"before_layer_change_gcode": "",
 	"extruder_clearance_height_to_lid": "400",
 	"extruder_clearance_height_to_rod": "36",

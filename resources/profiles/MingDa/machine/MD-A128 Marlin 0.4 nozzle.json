@@ -80,7 +80,6 @@
 	"wipe": [
 		"1"
 	],
-	"enable_prime_tower": "0",
 	"change_filament_gcode": "",
 	"machine_pause_gcode": "; pause print\n",
 	"default_filament_profile": [

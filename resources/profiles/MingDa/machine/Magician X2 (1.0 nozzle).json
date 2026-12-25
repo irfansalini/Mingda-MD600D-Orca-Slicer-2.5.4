@@ -73,7 +73,7 @@
 	"printer_notes": "",
 	"printer_structure": "undefine",
 	"printer_technology": "FFF",
-	"printer_variant": "0.4",
+	"printer_variant": "1.0",
 	"printhost_apikey": "",
 	"printhost_authorization_type": "key",
 	"printhost_cafile": "",
