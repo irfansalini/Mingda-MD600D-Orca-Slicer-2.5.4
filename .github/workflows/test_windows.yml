@@ -1,0 +1,97 @@
+name: Test Windows
+
+# Installs the latest installer made by "Build Windows", slices a small MINGDA 600D project with it,
+# compares the G-code with the one of the Linux build and takes a picture of the main window.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/test_windows.yml'
+      - 'tests/data/windows_check/**'
+  workflow_run:
+    workflows: [Build Windows]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  test:
+    name: Install and slice
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DATA: tests/data/windows_check
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tests/data/windows_check
+
+      - name: Download the installer
+        run: |
+          $run = gh run list -R $env:GITHUB_REPOSITORY -w build_windows.yml -s success -L 1 --json databaseId -q '.[0].databaseId'
+          gh run download $run -R $env:GITHUB_REPOSITORY -p '*_installer' -D installer
+          Get-ChildItem installer -Recurse -File | Format-Table Name, Length
+
+      - name: Install
+        run: |
+          $setup = (Get-ChildItem installer -Recurse -Filter *.exe | Select-Object -First 1).FullName
+          Start-Process -Wait -FilePath $setup -ArgumentList '/S'
+          $app = 'C:\Program Files\MINGDA-Slicer'
+          Get-ChildItem $app | Format-Table Name, Length
+          Get-ChildItem "$app\resources\profiles" -Filter MingDa* | Format-Table Name, Length
+          Get-ChildItem "$env:PUBLIC\Desktop", "$env:USERPROFILE\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *MINGDA* -ErrorAction SilentlyContinue | ForEach-Object FullName
+          $exe = Get-Item "$app\mingda-slicer.exe"
+          $exe.VersionInfo | Format-List ProductName, FileDescription, ProductVersion, CompanyName
+          "APP=$app" | Out-File -Append $env:GITHUB_ENV
+
+      - name: Slice
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          $p = Start-Process -PassThru -Wait -NoNewWindow -FilePath "$env:APP\mingda-slicer.exe" -ArgumentList '--slice', '0', '--outputdir', "$PWD\out", "$PWD\$env:DATA\block-600d.3mf"
+          "exit code $($p.ExitCode)"
+          Get-ChildItem out | Format-Table Name, Length
+          python $env:DATA/compare_gcode.py $env:DATA/block-600d.gcode.gz out/plate_1.gcode
+
+      - name: Open the main window
+        if: success() || failure()
+        run: |
+          # The runner has no graphics card, so Mesa draws the 3D view.
+          gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa
+          7z x -y -omesa (Get-ChildItem mesa -Filter *.7z).FullName | Out-Null
+          Copy-Item mesa/x64/opengl32.dll, mesa/x64/libgallium_wgl.dll $env:APP
+          New-Item -ItemType Directory -Force "$env:APPDATA\MINGDA-Slicer" | Out-Null
+          Copy-Item "$env:DATA/MINGDA-Slicer.conf" "$env:APPDATA\MINGDA-Slicer"
+          $p = Start-Process -PassThru -FilePath "$env:APP\mingda-slicer.exe" -ArgumentList "$PWD\$env:DATA\block.stl"
+          Start-Sleep 75
+          $p.Refresh()
+          "still running: $(-not $p.HasExited)   window: $($p.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $picture.Save("$PWD\window.png")
+          # Also in the log, for tools which cannot download artifacts.
+          'PNG-BEGIN'
+          [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\window.png")) -split '(.{4000})' | Where-Object { $_ }
+          'PNG-END'
+          Get-ChildItem "$env:APPDATA\MINGDA-Slicer\log" -ErrorAction SilentlyContinue | Select-Object -Last 1 | Get-Content | Select-String '\[(error|fatal)\]' | Select-Object -First 30
+          if ($p.HasExited) { throw "The application closed with exit code $($p.ExitCode)." }
+
+      - name: Keep the picture and the G-code
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test
+          path: |
+            window.png
+            out
