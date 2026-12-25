@@ -779,6 +779,46 @@ TEST_CASE("a wide vendor loads from its cache exactly as it loads from JSON", "[
     CHECK_THAT(flow->values.front(), WithinAbs(0.95, 1e-9));
 }
 
+TEST_CASE("the MINGDA profiles load from their cache exactly as they load from JSON", "[VendorCache][MINGDA]")
+{
+    // The Windows package ships the cache in place of the preset files.
+    InstallDirs dirs;
+    const fs::path profiles = fs::path(PROFILES_DIR);
+    fs::copy_file(profiles / "MingDa.json", dirs.system / "MingDa.json");
+    fs::copy(profiles / "MingDa", dirs.system / "MingDa", fs::copy_options::recursive);
+
+    PresetBundle from_json;
+    from_json.set_generate_vendor_caches(true);
+    from_json.load_vendor_configs_from_json(dirs.system.string(), "MingDa", PresetBundle::LoadSystem,
+                                            ForwardCompatibilitySubstitutionRule::EnableSilent);
+    REQUIRE(fs::exists(dirs.system / "MingDa.opc"));
+
+    fs::remove_all(dirs.system / "MingDa");
+    PresetBundle from_cache;
+    from_cache.load_vendor_configs_from_json(dirs.system.string(), "MingDa", PresetBundle::LoadSystem,
+                                             ForwardCompatibilitySubstitutionRule::EnableSilent);
+
+    REQUIRE(from_cache.vendors.count("MingDa") == 1);
+    CHECK(from_cache.vendors.at("MingDa").models.size() == 12);
+    CHECK(vendor_deep_equal(from_cache.vendors.at("MingDa"), from_json.vendors.at("MingDa")));
+    const std::pair<const PresetCollection*, const PresetCollection*> colls[] = {
+        {&from_json.prints,    &from_cache.prints},
+        {&from_json.filaments, &from_cache.filaments},
+        {&from_json.printers,  &from_cache.printers},
+    };
+    for (const auto& [jc, cc] : colls) {
+        auto a = presets_for(*jc, "MingDa");
+        auto b = presets_for(*cc, "MingDa");
+        REQUIRE(!a.empty());
+        REQUIRE(a.size() == b.size());
+        for (size_t i = 0; i < a.size(); ++i) {
+            INFO(a[i]->name);
+            CHECK(a[i]->name == b[i]->name);
+            CHECK(preset_deep_equal(*a[i], *b[i]));
+        }
+    }
+}
+
 TEST_CASE("presets install the same in any order that lists each after what it depends on", "[VendorCache]")
 {
     InstallDirs dirs;
