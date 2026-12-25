@@ -51,7 +51,7 @@ jobs:
           Get-ChildItem "$app\resources\profiles" -Filter MingDa* | Format-Table Name, Length
           Get-ChildItem "$env:PUBLIC\Desktop", "$env:USERPROFILE\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *MINGDA* -ErrorAction SilentlyContinue | ForEach-Object FullName
           $exe = Get-Item "$app\mingda-slicer.exe"
-          $exe.VersionInfo | Format-List ProductName, FileDescription, ProductVersion, CompanyName
+          $exe.VersionInfo | Out-String
           "APP=$app" | Out-File -Append $env:GITHUB_ENV
 
       - name: Slice

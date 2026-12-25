@@ -10,7 +10,8 @@ gh release download -R pal1000/mesa-dist-win -p '*-release-msvc.7z' -D mesa
 # Its other drivers need a graphics card or fail with the basic one of the runner.
 $env:GALLIUM_DRIVER = 'llvmpipe'
 
-function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] $file) {
+$failed = $false
+function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] $file, [bool] $required = $true) {
     "===== $name"
     Remove-Item "$env:APP\opengl32.dll", "$env:APP\libgallium_wgl.dll" -ErrorAction SilentlyContinue
     Remove-Item $settings -Recurse -Force -ErrorAction SilentlyContinue
@@ -26,6 +27,7 @@ function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] 
     $null = $p.Handle # keeps the exit code
     for ($i = 0; $i -lt 40 -and -not $p.HasExited; $i++) { Start-Sleep 1 }
     $p.Refresh()
+    $closed = $p.HasExited
     if ($p.HasExited) { "closed after $i s, exit code 0x{0:X8}" -f $p.ExitCode }
     else { "RUNNING, window: $($p.MainWindowTitle)" }
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -36,12 +38,20 @@ function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] 
     "PNG-BEGIN $name"
     [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$name.png")) -split '(.{4000})' | Where-Object { $_ }
     'PNG-END'
-    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 12 -ErrorAction SilentlyContinue }
-    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "--- event $($_.ProviderName)"; $_.Message }
+    $running = Get-Process mingda-slicer -ErrorAction SilentlyContinue
+    if ($running) { "processor time $([int]$running[0].CPU) s, memory $([int]($running[0].WorkingSet64 / 1MB)) MB" }
+    # The logs are read after the application is closed.
     taskkill /F /T /IM mingda-slicer.exe 2>&1 | Out-Null
     Start-Sleep 3
+    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object {
+        "--- $($_.Name), $([int]($_.Length / 1KB)) kB"
+        [IO.File]::ReadAllLines($_.FullName) | Where-Object { $_ -match '^\[(error|fatal)' -or -not $p.HasExited } | Select-Object -Last 12
+    }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "--- event $($_.ProviderName)"; $_.Message }
+    if ($closed -and $required) { $script:failed = $true }
 }
 
 Test-Window 'configured-model' $true $true $model
 Test-Window 'first-start' $true $false ''
-Test-Window 'no-graphics' $false $true $model
+Test-Window 'no-graphics' $false $true $model $false
+if ($failed) { throw 'The application closed by itself.' }
