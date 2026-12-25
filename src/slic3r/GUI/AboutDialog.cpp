@@ -169,7 +169,7 @@ wxString CopyrightsDialog::get_html_text()
         _L("License"),
         _L("Orca Slicer is licensed under "),
         "https://www.gnu.org/licenses/agpl-3.0.html",_L("GNU Affero General Public License, version 3"),
-        _L("MINGDA Slicer is based on OrcaSlicer, BambuStudio and PrusaSlicer"),
+        wxGetTranslation(L("MINGDA Slicer is based on OrcaSlicer, BambuStudio and PrusaSlicer")),
         _L("Libraries"),
         _L("This software uses open source components whose copyright and other proprietary rights belong to their respective owners"));
 
@@ -287,7 +287,7 @@ AboutDialog::AboutDialog()
     text_sizer_horiz->Add( 0, 0, 0, wxLEFT, FromDIP(20));
 
     std::vector<wxString> text_list;
-    text_list.push_back(_L("MINGDA Slicer is made by MINGDA for its 3D printers. It is built on OrcaSlicer and is free, open-source software."));
+    text_list.push_back(wxGetTranslation(L("MINGDA Slicer is made by MINGDA for its 3D printers. It is built on OrcaSlicer and is free, open-source software.")));
     // These credit the upstream projects, so OrcaSlicer keeps its own name here.
     text_list.push_back(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, and SuperSlicer extended it with community-driven enhancements. Each project carried the work of its predecessors forward, crediting those who came before."));
     text_list.push_back(wxGetTranslation(L("OrcaSlicer began in that same spirit, drawing from PrusaSlicer, BambuStudio, SuperSlicer, and CuraSlicer. But it has since grown far beyond its origins — introducing advanced calibration tools, precise wall and seam control and hundreds of other features.")));
@@ -334,7 +334,7 @@ AboutDialog::AboutDialog()
 
     copyright_hor_sizer->Add(copyright_ver_sizer, 0, wxLEFT, FromDIP(20));
 
-    wxStaticText *html_text = new wxStaticText(this, wxID_ANY, _L("Copyright(C) 2026 OrcaSlicer Pte Ltd All Rights Reserved"), wxDefaultPosition, wxDefaultSize);
+    wxStaticText *html_text = new wxStaticText(this, wxID_ANY, wxGetTranslation(L("Copyright(C) 2026 OrcaSlicer Pte Ltd All Rights Reserved")), wxDefaultPosition, wxDefaultSize);
     html_text->SetForegroundColour(wxColour(107, 107, 107));
 
     copyright_ver_sizer->Add(html_text, 0, wxALL , 0);

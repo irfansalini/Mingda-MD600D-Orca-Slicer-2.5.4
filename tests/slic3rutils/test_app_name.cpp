@@ -27,6 +27,7 @@ TEST_CASE("Text about the upstream project keeps its name", "[AppName]")
     const std::string text = GENERATE(as<std::string>{},
         "created with an OrcaSlicer 2.3.1-alpha",
         "Test OrcaSlicer (GitHub)",
+        "Copyright(C) 2026 OrcaSlicer Pte Ltd",
         "Orca Cloud",
         "Orca");
     CHECK(shown(text.c_str()) == text);

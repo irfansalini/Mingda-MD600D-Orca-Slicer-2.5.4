@@ -20,9 +20,10 @@ wxString I18N::use_app_name(const wxString &translated)
 		for (const wxString name : { wxString(wxS("OrcaSlicer")), wxString(wxS("Orca Slicer")) })
 			if (out.compare(pos, name.length(), name) == 0)
 				len = name.length();
-		// "OrcaSlicer 2.3.1" and "OrcaSlicer (GitHub)" are about the upstream project itself.
+		// "OrcaSlicer 2.3.1", "OrcaSlicer (GitHub)" and "OrcaSlicer Pte Ltd" are about the upstream project itself.
 		const size_t end      = pos + len;
-		const bool   upstream = end + 1 < out.length() && out[end] == ' ' && (wxIsdigit(out[end + 1]) || out[end + 1] == '(');
+		const bool   upstream = end + 1 < out.length() && out[end] == ' ' &&
+			(wxIsdigit(out[end + 1]) || out[end + 1] == '(' || out.compare(end + 1, 3, wxS("Pte")) == 0);
 		if (len == 0 || upstream) {
 			pos += 4;
 			continue;

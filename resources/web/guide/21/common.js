@@ -76,9 +76,10 @@ function HandleModelList( pVal )
 
 	// ORCA ensure list correctly ordered
 	pModel = pModel.sort((a, b)=>(a["vendor"].localeCompare(b["vendor"])))
-	pModel = [ // move custom printers to top
+	pModel = [ // move MINGDA and custom printers to top
+		...pModel.filter(i=>i.vendor === "MingDa"),
 		...pModel.filter(i=>i.vendor === "Custom"),
-		...pModel.filter(i=>i.vendor !== "Custom")
+		...pModel.filter(i=>i.vendor !== "MingDa" && i.vendor !== "Custom")
 	];
 	
 	let nTotal=pModel.length;
@@ -271,6 +272,8 @@ function CreateVendorBlock(vendorName)
 	let alt = vendorName;
 	if( alt == "BBL" )
 		alt = "Bambu Lab";
+	if( alt == "MingDa" )
+		alt = "MINGDA";
 	if( alt == "Custom")
 		alt = T("custom_printer", "Custom Printer");
 	if( alt == "Other")
@@ -292,7 +295,7 @@ function CreateVendorBlock(vendorName)
 function CreatePrinterBlock(OneModel)
 {
 	let vendor = OneModel['vendor']
-	let vendorName = vendor=="BBL" ? "Bambu Lab" : vendor=="Custom" ? "Generic Printer" : vendor;
+	let vendorName = vendor=="BBL" ? "Bambu Lab" : vendor=="MingDa" ? "MINGDA" : vendor=="Custom" ? "Generic Printer" : vendor;
 	let modelName  = OneModel['name'];
 
 	// Most of it unneeded. this can be applied in profiles
@@ -339,7 +342,7 @@ function UpdateSidebarVendors()
 	$(`.OneVendorBlock`).each((i, el)=>{
 		let vendor = el.getAttribute('vendor');
 		UpdateVendorCheckbox(vendor);
-		let label = vendor == "Custom" ? T("custom_vendor", "Custom") : vendor;
+		let label = vendor == "Custom" ? T("custom_vendor", "Custom") : vendor == "MingDa" ? "MINGDA" : vendor;
 		SidebarHTML +=`<div class="SidebarItem" vendor="${vendor}" onclick="scrollToVendor(this.getAttribute('vendor'))">${label}</div>`;
 	});
 	$('#SidebarVendors').html(SidebarHTML)
