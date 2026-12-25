@@ -22,6 +22,7 @@
 #include "Event.hpp"
 #include "ObjectDataViewModel.hpp"
 
+#include "libslic3r/BoundingBox.hpp"
 #include "libslic3r/PrintConfig.hpp"
 
 class wxBitmap;
