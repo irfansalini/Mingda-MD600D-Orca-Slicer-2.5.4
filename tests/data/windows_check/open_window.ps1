@@ -23,7 +23,7 @@ function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] 
     $null = $p.Handle # keeps the exit code
     for ($i = 0; $i -lt 40 -and -not $p.HasExited; $i++) { Start-Sleep 1 }
     $p.Refresh()
-    if ($p.HasExited) { "closed after $([int]($p.ExitTime - $start).TotalSeconds) s, exit code 0x{0:X8}" -f $p.ExitCode }
+    if ($p.HasExited) { "closed after $i s, exit code 0x{0:X8}" -f $p.ExitCode }
     else { "RUNNING, window: $($p.MainWindowTitle)" }
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -33,7 +33,7 @@ function Test-Window([string] $name, [bool] $mesa, [bool] $configured, [string] 
     "PNG-BEGIN $name"
     [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$name.png")) -split '(.{4000})' | Where-Object { $_ }
     'PNG-END'
-    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue }
+    Get-ChildItem $settings -Recurse -Filter *.log* -File -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 -ErrorAction SilentlyContinue }
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = $start } -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "--- event $($_.ProviderName)"; $_.Message }
     taskkill /F /T /IM mingda-slicer.exe 2>&1 | Out-Null
     Start-Sleep 3
