@@ -5,7 +5,7 @@
 	"from": "system",
 	"setting_id": "1vIi8IHRq77qjrYI",
 	"instantiation": "true",
-	"printer_variant": "0.6 Left",
+	"printer_variant": "0.6L",
 	"default_print_profile": "0.30mm Standard @MINGDA (0.6 nozzle)",
 	"printer_model": "MINGDA 400D",
 	"default_filament_profile": [

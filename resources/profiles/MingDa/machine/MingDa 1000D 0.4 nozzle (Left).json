@@ -6,7 +6,7 @@
 	"setting_id": "0O8ZB0tOM6vpFTxW",
 	"instantiation": "true",
 	"printer_model": "MINGDA 1000D",
-	"printer_variant": "0.4 Left",
+	"printer_variant": "0.4L",
 	"default_print_profile": "0.20mm Standard @MINGDA 1000D(0.4 nozzle)",
 	"nozzle_diameter": [
 		"0.4"

@@ -9417,7 +9417,7 @@ TEST_CASE("Switching the nozzle variant reaches presets that share a diameter", 
 {
     PresetBundle bundle;
     const std::vector<std::pair<std::string, std::string>> presets{
-        {"Acme 0.4 nozzle (Dual)", "0.4"}, {"Acme 0.4 nozzle (Left)", "0.4 Left"}, {"Acme 0.4 nozzle (Right)", "0.4 Right"}, {"Acme 0.6 nozzle (Left)", "0.6 Left"}};
+        {"Acme 0.4 nozzle (Dual)", "0.4"}, {"Acme 0.4 nozzle (Left)", "0.4L"}, {"Acme 0.4 nozzle (Right)", "0.4R"}, {"Acme 0.6 nozzle (Left)", "0.6L"}};
     for (const auto &[name, variant] : presets) {
         Preset &printer = add_inmemory_preset(bundle.printers, name);
         printer.is_system = true;

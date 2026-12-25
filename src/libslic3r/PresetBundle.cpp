@@ -5551,7 +5551,7 @@ Preset *PresetBundle::get_similar_printer_preset(std::string printer_model, std:
         boost::replace_all(prefer_printer, printer_variant_old, printer_variant);
     else if (auto n = prefer_printer.find(printer_variant_old); n != std::string::npos)
         prefer_printer = printer_model + " " + printer_variant_old + prefer_printer.substr(n + printer_variant_old.length());
-    // A name may not spell out its variant ("0.4 Left" is "... 0.4 nozzle (Left)"), so check the variant itself.
+    // A name may not spell out its variant ("0.4L" is "... 0.4 nozzle (Left)"), so check the variant itself.
     if (auto iter = printer_presets.find(prefer_printer); iter != printer_presets.end() &&
         (printer_variant.empty() || iter->second->config.opt_string("printer_variant") == printer_variant)) {
         return iter->second;

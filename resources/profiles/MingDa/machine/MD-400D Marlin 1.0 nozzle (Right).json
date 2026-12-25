@@ -5,7 +5,7 @@
 	"from": "system",
 	"setting_id": "hDrPgEN4BeX01gxJ",
 	"instantiation": "true",
-	"printer_variant": "1.0 Right",
+	"printer_variant": "1.0R",
 	"default_print_profile": "0.50mm Optimal @MD-400D Marlin (1.0 nozzle)",
 	"printer_model": "MD-400D Marlin",
 	"gcode_flavor": "marlin2",
