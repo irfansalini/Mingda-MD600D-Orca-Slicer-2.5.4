@@ -17,7 +17,7 @@ wxString I18N::use_app_name(const wxString &translated)
 	wxString out = translated;
 	for (; pos != wxString::npos; pos = out.find(wxS("Orca"), pos)) {
 		size_t len = 0;
-		for (const wxString name : { wxString(wxS("OrcaSlicer")), wxString(wxS("Orca Slicer")) })
+		for (const wxString &name : { wxString(wxS("OrcaSlicer")), wxString(wxS("Orca Slicer")) })
 			if (out.compare(pos, name.length(), name) == 0)
 				len = name.length();
 		// "OrcaSlicer 2.3.1", "OrcaSlicer (GitHub)" and "OrcaSlicer Pte Ltd" are about the upstream project itself.
