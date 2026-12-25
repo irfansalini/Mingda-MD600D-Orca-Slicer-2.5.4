@@ -322,7 +322,8 @@ TEST_CASE("Support G-code emission survives a second slice in the same process",
 static bool has_support_ironing(const Print &print)
 {
     for (const SupportLayer *layer : print.objects().front()->support_layers())
-        for (const ExtrusionEntity *entity : layer->support_fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { layer->support_fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == erIroning)
                 return true;
     return false;
@@ -330,7 +331,8 @@ static bool has_support_ironing(const Print &print)
 
 static bool support_layer_has_role(const SupportLayer &layer, ExtrusionRole role)
 {
-    for (const ExtrusionEntity *entity : layer.support_fills.flatten().entities)
+    for (const ExtrusionEntityCollection &fills : { layer.support_fills.flatten() }) // keeps the flattened copy alive
+    for (const ExtrusionEntity *entity : fills.entities)
         if (entity->role() == role)
             return true;
     return false;
@@ -418,7 +420,8 @@ static double support_interface_length(const Print &print)
 {
     double length = 0.;
     for (const SupportLayer *layer : print.objects().front()->support_layers())
-        for (const ExtrusionEntity *entity : layer->support_fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { layer->support_fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == erSupportMaterialInterface)
                 length += entity->length();
     return length;
@@ -452,7 +455,8 @@ static double raft_interface_length(const Print &print, size_t raft_layers)
     double length = 0.;
     const auto &layers = print.objects().front()->support_layers();
     for (size_t i = 0; i < raft_layers && i < layers.size(); ++i)
-        for (const ExtrusionEntity *entity : layers[i]->support_fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { layers[i]->support_fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == erSupportMaterialInterface)
                 length += entity->length();
     return length;

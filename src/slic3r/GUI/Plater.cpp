@@ -5830,6 +5830,14 @@ void Sidebar::on_filaments_delete(size_t filament_id)
 
 void Sidebar::add_filament() {
     if (p->combos_filament.size() >= MAXIMUM_EXTRUDER_NUMBER) return;
+    // MINGDA: a project cannot use more filaments than the printer can feed to its nozzles.
+    const PrinterPresetCollection &printers = wxGetApp().preset_bundle->printers;
+    const VendorProfile           *vendor   = printers.get_edited_preset_with_vendor_profile().vendor;
+    if (vendor != nullptr && vendor->id == "MingDa" &&
+        p->combos_filament.size() >= max_filaments_for_printer(printers.get_edited_preset().config)) {
+        MessageDialog(this, _L("The current printer cannot use more filaments."), _L("Add one filament"), wxICON_WARNING | wxOK).ShowModal();
+        return;
+    }
     wxColour    new_col        = Plater::get_next_color_for_filament();
     add_custom_filament(new_col);
 
@@ -6599,7 +6607,9 @@ void Sidebar::show_SEMM_buttons()
 
     p->m_bpButton_add_filament->Show(single_or_bbl);
     p->m_bpButton_del_filament->Show(is_multi);
-    p->m_flushing_volume_btn->Show(  is_multi);
+    // MINGDA: the volumes also matter when they are purged between nozzles
+    p->m_flushing_volume_btn->Show(is_multi || (p->combos_filament.size() > 1 &&
+        purges_flush_volumes(wxGetApp().preset_bundle->printers.get_edited_preset().config)));
 
     if (is_multi) {
         for (auto &c : p->combos_filament)

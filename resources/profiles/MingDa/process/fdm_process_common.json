@@ -26,6 +26,7 @@
 	"infill_combination": "0",
 	"sparse_infill_line_width": "0.4",
 	"infill_wall_overlap": "25%",
+	"top_bottom_infill_wall_overlap": "25%",
 	"sparse_infill_speed": "70",
 	"interface_shells": "0",
 	"detect_overhang_wall": "0",
@@ -60,6 +61,7 @@
 	"support_speed": "40",
 	"support_threshold_angle": "40",
 	"support_object_xy_distance": "0.5",
+	"support_object_first_layer_gap": "0.5",
 	"detect_thin_wall": "0",
 	"top_surface_line_width": "0.4",
 	"top_surface_speed": "35",
@@ -67,5 +69,15 @@
 	"enable_prime_tower": "0",
 	"prime_tower_width": "60",
 	"xy_hole_compensation": "0",
-	"xy_contour_compensation": "0"
+	"xy_contour_compensation": "0",
+	"initial_layer_travel_acceleration": "300",
+	"initial_layer_travel_jerk": "9",
+	"gap_fill_target": "everywhere",
+	"precise_outer_wall": "0",
+	"top_surface_pattern": "monotonic",
+	"wipe_tower_cone_angle": "0",
+	"wipe_tower_wall_type": "cone",
+	"single_extruder_multi_material_priming": "0",
+	"fuzzy_skin_point_distance": "0.8",
+	"fuzzy_skin_thickness": "0.3"
 }

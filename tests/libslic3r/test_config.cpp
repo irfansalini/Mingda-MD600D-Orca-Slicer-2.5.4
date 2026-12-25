@@ -1519,6 +1519,53 @@ TEST_CASE("min_object_distance yields no floor when an FFF config lacks the opti
     }
 }
 
+TEST_CASE("A project of MINGDA's 2.4.3 keeps its motion settings", "[Config][MINGDA]") {
+    DynamicPrintConfig config;
+    config.set_deserialize_strict({ { "ams_extruders_count", "1" },
+                                    { "initial_layer_acceleration", "500" },
+                                    { "initial_layer_jerk", "8" },
+                                    { "travel_acceleration", "10000" },
+                                    { "infill_wall_overlap", "15%" },
+                                    { "support_object_xy_distance", "0.35" },
+                                    { "single_extruder_multi_material_priming", "1" } });
+
+    SECTION("saved by 2.4.3") {
+        PrintConfigDef::handle_legacy_composite(config);
+        CHECK(config.option("initial_layer_travel_acceleration")->serialize() == "500");
+        CHECK(config.option("initial_layer_travel_jerk")->serialize() == "8");
+        CHECK(config.option("machine_max_junction_deviation")->serialize() == "0");
+        CHECK_FALSE(config.opt_bool("single_extruder_multi_material_priming"));
+        CHECK(config.option("top_bottom_infill_wall_overlap")->serialize() == "15%");
+        CHECK(config.option("support_object_first_layer_gap")->serialize() == "0.35");
+        CHECK(config.option("wipe_tower_wall_type")->serialize() == "cone");
+        CHECK(config.opt_bool("purge_flush_volumes_between_nozzles"));
+    }
+    SECTION("saved by this version") {
+        config.set_deserialize_strict("initial_layer_travel_acceleration", "100%");
+        PrintConfigDef::handle_legacy_composite(config);
+        CHECK(config.option("initial_layer_travel_acceleration")->serialize() == "100%");
+        CHECK(config.opt_bool("single_extruder_multi_material_priming"));
+    }
+}
+
+TEST_CASE("Flushing volumes are purged between nozzles only where the printer asks for it", "[Config][MINGDA]") {
+    DynamicPrintConfig config;
+    config.set_deserialize_strict({ { "purge_in_prime_tower", "1" }, { "single_extruder_multi_material", "0" }, { "purge_flush_volumes_between_nozzles", "0" } });
+    CHECK_FALSE(purges_flush_volumes(config));
+    config.set_deserialize_strict("purge_flush_volumes_between_nozzles", "1");
+    CHECK(purges_flush_volumes(config));
+    config.set_deserialize_strict("purge_in_prime_tower", "0");
+    CHECK_FALSE(purges_flush_volumes(config));
+}
+
+TEST_CASE("The filament limit follows the nozzles and the multi-material unit", "[Config][MINGDA]") {
+    DynamicPrintConfig config;
+    config.set_deserialize_strict({ { "nozzle_diameter", "0.4,0.4" }, { "ams_extruders_count", "4,1" }, { "single_extruder_multi_material", "0" } });
+    CHECK(max_filaments_for_printer(config) == 2);
+    config.set_deserialize_strict("single_extruder_multi_material", "1");
+    CHECK(max_filaments_for_printer(config) == 5);
+}
+
 TEST_CASE("handle_legacy maps the boolean arc fitting values to modes", "[Config]") {
     const auto [value, mode] = GENERATE(table<std::string, ArcFittingMode>({
         { "0",             ArcFittingMode::Disabled },

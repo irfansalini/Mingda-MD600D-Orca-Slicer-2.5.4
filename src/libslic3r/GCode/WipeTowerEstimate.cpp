@@ -169,7 +169,7 @@ WipeTowerFootprint estimate_wipe_tower_footprint(const ConfigBase &config, WipeT
         volume += length * PI * diameter * diameter / 4. * double(filaments_cnt / 2);
     }
     // Single-extruder multi-material purges the flush matrix instead of the prime volume.
-    const bool semm_flush = opt_bool("purge_in_prime_tower") && opt_bool("single_extruder_multi_material");
+    const bool semm_flush = purges_flush_volumes(config);
     if (semm_flush)
         volume = WipeTower2::estimate_semm_flush_volume(config, filaments_cnt);
 

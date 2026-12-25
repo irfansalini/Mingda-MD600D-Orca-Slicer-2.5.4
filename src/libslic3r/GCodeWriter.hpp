@@ -142,6 +142,8 @@ public:
     std::string set_fan(unsigned int speed) const;
     //BBS: set additional fan speed for BBS machine only
     static std::string set_additional_fan(unsigned int speed);
+    // MINGDA: second part cooling fan of printers with single_nozzle_with_multiple_fans
+    static std::string set_second_part_fan(unsigned int speed);
     static std::string set_exhaust_fan(int speed);
     //BBS
     void set_object_start_str(std::string start_string) { m_gcode_label_objects_start = start_string; }

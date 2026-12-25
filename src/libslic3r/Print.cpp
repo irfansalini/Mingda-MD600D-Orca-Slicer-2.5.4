@@ -295,6 +295,9 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "default_acceleration",
         "deretraction_speed",
         "close_fan_the_first_x_layers",
+        "close_fan_the_first_x_layers_1",
+        "single_nozzle_with_multiple_fans",
+        "ams_extruders_count",
         "machine_end_gcode",
         "printing_by_object_gcode",
         "filament_end_gcode",
@@ -312,6 +315,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "dont_slow_down_outer_wall",
         "fan_cooling_layer_time",
         "full_fan_speed_layer",
+        "full_fan_speed_layer_1",
         "initial_layer_fan_speed",
         "fan_kickstart",
         "part_cooling_fan_min_pwm",
@@ -344,6 +348,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
         "time_lapse_gcode",
         "wrapping_detection_gcode",
         "fan_min_speed",
+        "fan_min_speed_1",
         "fan_max_speed",
         "printable_height",
         "slow_down_min_speed",
@@ -598,6 +603,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             || opt_key == "tool_change_on_wipe_tower"
             || opt_key == "wait_for_temp_on_wipe_tower"
             || opt_key == "purge_in_prime_tower"
+            || opt_key == "purge_flush_volumes_between_nozzles"
             || opt_key == "z_offset"
             || opt_key == "support_multi_bed_types"
             ) {
@@ -5592,7 +5598,7 @@ void Print::_make_wipe_tower()
             wipe_volumes.push_back(std::vector<float>(flush_matrix.begin()+i*number_of_extruders, flush_matrix.begin()+(i+1)*number_of_extruders));
 
         // Orca: itertate over wipe_volumes and change the non-zero values to the prime_volume
-        if ((!m_config.purge_in_prime_tower || !m_config.single_extruder_multi_material) && is_wipe_tower_type2) {
+        if (!purges_flush_volumes(m_config) && is_wipe_tower_type2) {
             for (unsigned int i = 0; i < number_of_extruders; ++i) {
                 for (unsigned int j = 0; j < number_of_extruders; ++j) {
                     if (wipe_volumes[i][j] > 0) {
@@ -5629,7 +5635,7 @@ void Print::_make_wipe_tower()
                     if ((first_layer && extruder_id == m_wipe_tower_data.tool_ordering.all_extruders().back()) || extruder_id !=
                         current_extruder_id) {
                         float volume_to_wipe = m_config.prime_volume;
-                        if (m_config.purge_in_prime_tower && m_config.single_extruder_multi_material) {
+                        if (purges_flush_volumes(m_config)) {
                             volume_to_wipe = wipe_volumes[current_extruder_id][extruder_id]; // total volume to wipe after this toolchange
                             volume_to_wipe *= m_config.flush_multiplier.get_at(0);
                             // Not all of that can be used for infill purging:

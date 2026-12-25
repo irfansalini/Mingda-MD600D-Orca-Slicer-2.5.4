@@ -78,7 +78,8 @@ DynamicPrintConfig base_config(const char *wall_generator)
 double collection_length(const ExtrusionEntityCollection &coll)
 {
     double len = 0.;
-    for (const ExtrusionEntity *entity : coll.flatten().entities)
+    for (const ExtrusionEntityCollection &fills : { coll.flatten() }) // keeps the flattened copy alive
+    for (const ExtrusionEntity *entity : fills.entities)
         if (! entity->is_collection())
             len += entity->length();
     return len;
@@ -316,7 +317,8 @@ double top_fill_length(const Layer &layer)
 {
     double len = 0.;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (is_top_surface(entity->role()))
                 len += entity->length();
     return unscale<double>(len);
@@ -328,12 +330,14 @@ double inner_wall_over_top_fill(const Layer &layer)
     double over = 0.;
     for (const LayerRegion *region : layer.regions()) {
         Polygons top_fill;
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (is_top_surface(entity->role()))
                 append(top_fill, entity->polygons_covered_by_width());
         if (top_fill.empty())
             continue;
-        for (const ExtrusionEntity *entity : region->perimeters.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (is_internal_perimeter(entity->role()))
                 over += total_length(intersection_pl(entity->as_polylines(), top_fill));
     }
@@ -345,7 +349,8 @@ double inner_wall_length(const Layer &layer)
 {
     double len = 0.;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->perimeters.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (is_internal_perimeter(entity->role()))
                 len += entity->length();
     return unscale<double>(len);
@@ -356,7 +361,8 @@ double inner_wall_length_inside(const Layer &layer, const ExPolygons &area)
 {
     double len = 0.;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->perimeters.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (is_internal_perimeter(entity->role()))
                 len += total_length(intersection_pl(entity->as_polylines(), area));
     return unscale<double>(len);
@@ -1082,7 +1088,8 @@ std::vector<WallDirections> wall_directions(const Print &print)
         WallDirections &walls = out.emplace_back();
         for (const LayerRegion *region : layer->regions()) {
             walls.gap_fills += region->thin_fills.flatten().entities.size();
-            for (const ExtrusionEntity *entity : region->perimeters.flatten().entities) {
+            for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities) {
                 if (! entity->is_loop())
                     continue;
                 const ExtrusionLoop *loop = static_cast<const ExtrusionLoop*>(entity);
@@ -1226,7 +1233,8 @@ std::vector<std::vector<TubeLoop>> tube_loops(const Print &print, double wall)
         const Vec2d axis = get_extents(layer->lslices).center().cast<double>();
         std::vector<TubeLoop> &loops = out.emplace_back();
         for (const LayerRegion *region : layer->regions())
-            for (const ExtrusionEntity *entity : region->perimeters.flatten().entities) {
+            for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities) {
                 if (! entity->is_loop())
                     continue;
                 const ExtrusionLoop *loop    = static_cast<const ExtrusionLoop*>(entity);
@@ -1431,7 +1439,8 @@ TEST_CASE("Inner/Outer/Inner prints both outer walls of a pinched wall before th
         int              contour = -1;
         int              hole    = -1;
         for (const LayerRegion *region : layers[i]->regions())
-            for (const ExtrusionEntity *entity : region->perimeters.flatten().entities) {
+            for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities) {
                 if (entity->inset_idx == 0 && entity->is_loop())
                     (static_cast<const ExtrusionLoop*>(entity)->loop_role() & elrHole ? hole : contour) = int(insets.size());
                 insets.push_back(int(entity->inset_idx));
@@ -1536,7 +1545,8 @@ TEST_CASE("Walls beside a top surface keep their order by depth with only one wa
     std::vector<double> radii;
     int                 outer = -1;
     for (const LayerRegion *region : layer->regions())
-        for (const ExtrusionEntity *entity : region->perimeters.flatten().entities) {
+        for (const ExtrusionEntityCollection &fills : { region->perimeters.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities) {
             const Polyline polyline = entity->as_polyline();
             double         radius   = 0.;
             for (const Point &p : polyline.points)

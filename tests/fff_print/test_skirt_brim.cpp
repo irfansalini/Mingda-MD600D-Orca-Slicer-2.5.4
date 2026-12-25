@@ -900,7 +900,8 @@ static long belt_brim_segments(const PrintObject &object)
 {
     auto segments = [](const ExtrusionEntityCollection &fills) {
         long n = 0;
-        for (const ExtrusionEntity *entity : fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             for (const Polyline &pl : entity->as_polylines())
                 n += long(pl.size()) - 1;
         return n;

@@ -2420,6 +2420,17 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionInts { 1 });
 
+    // MINGDA: ramp and speed of the second part cooling fan (M106 P1), see single_nozzle_with_multiple_fans.
+    def = this->add("close_fan_the_first_x_layers_1", coInts);
+    def->label = L("No cooling for the first (second fan)");
+    def->tooltip = L("Keep the second part cooling fan off for the first few layers. "
+                     "This can be used to improve build plate adhesion.");
+    def->sidetext = L("layers");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionInts { 1 });
+
     def = this->add("bridge_no_support", coBool);
     def->label = L("Don't support bridges");
     def->category = L("Support");
@@ -4155,6 +4166,16 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionInts { 0 });
 
+    def = this->add("full_fan_speed_layer_1", coInts);
+    def->label = L("Full fan speed at layer (second fan)");
+    def->tooltip = L("The speed of the second part cooling fan will be ramped up linearly from zero at the last layer without cooling "
+                     "to its full value at this layer.");
+    def->sidetext = L("layer");
+    def->min = 0;
+    def->max = 1000;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInts { 0 });
+
     // ORCA: explicit override for the part cooling fan speed on the first printed layer.
     def = this->add("initial_layer_fan_speed", coInts);
     def->label = L("First layer fan speed");
@@ -4554,6 +4575,20 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("Enable this option if machine has auxiliary part cooling fan.\nG-code command: M106 P2 S(0-255).");
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("single_nozzle_with_multiple_fans", coBool);
+    def->label = L("Second part cooling fan");
+    def->tooltip = L("Enable this option if the machine has a second part cooling fan.\nG-code command: M106 P1 S(0-255).");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("ams_extruders_count", coInts);
+    def->label = L("Filaments per nozzle");
+    def->tooltip = L("How many filaments the multi-material unit can feed to this nozzle. It limits the number of filaments in a project.");
+    def->mode = comAdvanced;
+    def->min = 1;
+    def->max = 64;
+    def->set_default_value(new ConfigOptionInts { 1 });
 
     def = this->add("fan_direction", coEnum);
     def->label = L("Fan direction");
@@ -5703,6 +5738,15 @@ void PrintConfigDef::init_fff_params()
     def->max = 100;
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloats { 20 });
+
+    def = this->add("fan_min_speed_1", coFloats);
+    def->label = L("Fan speed (second fan)");
+    def->tooltip = L("Speed of the second part cooling fan. It runs at this speed during the whole print, except for the first layers without cooling.");
+    def->sidetext = "%";
+    def->min = 0;
+    def->max = 100;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloats { 0 });
 
     def = this->add("additional_cooling_fan_speed", coInts);
     def->label = L("Fan speed");
@@ -7197,6 +7241,12 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("Purge remaining filament into prime tower.");
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("purge_flush_volumes_between_nozzles", coBool);
+    def->label = L("Purge flushing volumes between nozzles");
+    def->tooltip = L("On a printer with several nozzles, purge the flushing volume of the two filaments into the prime tower when the nozzle changes, instead of the prime volume.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
 
     def = this->add("enable_filament_ramming", coBool);
     def->label = L("Enable filament ramming");
@@ -9014,6 +9064,7 @@ void PrintConfigDef::init_extruder_option_keys()
 {
     // ConfigOptionFloats, ConfigOptionPercents, ConfigOptionBools, ConfigOptionStrings
     m_extruder_option_keys = {
+        "ams_extruders_count",
         "default_filament_profile",
         "default_nozzle_volume_type",
         "deretraction_speed",
@@ -10064,8 +10115,40 @@ void PrintConfigDef::handle_legacy(t_config_option_key &opt_key, std::string &va
 // Called after a config is loaded as a whole.
 // Perform composite conversions, for example merging multiple keys into one key.
 // Don't convert single options here, implement such conversion in PrintConfigDef::handle_legacy() instead.
+// MINGDA: a project saved by MINGDA's OrcaSlicer 2.4.3 has no value for motion settings added since, and the defaults of
+// those would move the printer differently. That version also never acted on its "prime all printing extruders" setting.
+static void keep_motion_of_mingda_243(DynamicPrintConfig &config)
+{
+    if (!config.has("ams_extruders_count") || !config.has("initial_layer_acceleration") || config.has("initial_layer_travel_acceleration"))
+        return;
+    const auto copy = [&config](const char *from, const char *to) {
+        if (const auto *source = dynamic_cast<const ConfigOptionVector<double> *>(config.option(from))) {
+            std::vector<FloatOrPercent> values;
+            for (double value : source->values)
+                values.emplace_back(value, false);
+            config.set_key_value(to, new ConfigOptionFloatsOrPercentsNullable(values));
+        }
+    };
+    copy("initial_layer_acceleration", "initial_layer_travel_acceleration");
+    copy("initial_layer_jerk", "initial_layer_travel_jerk");
+    // Settings that were split since: the new half keeps following the setting it was split from.
+    if (const ConfigOption *overlap = config.option("infill_wall_overlap"); overlap != nullptr && !config.has("top_bottom_infill_wall_overlap"))
+        config.set_key_value("top_bottom_infill_wall_overlap", overlap->clone());
+    if (const ConfigOption *gap = config.option("support_object_xy_distance"); gap != nullptr && !config.has("support_object_first_layer_gap"))
+        config.set_key_value("support_object_first_layer_gap", gap->clone());
+    if (!config.has("machine_max_junction_deviation"))
+        config.set_key_value("machine_max_junction_deviation", new ConfigOptionFloats{0.});
+    config.set_key_value("single_extruder_multi_material_priming", new ConfigOptionBool(false));
+    // Its prime tower had a stabilization cone or straight walls, and purged the flushing volumes for every tool change.
+    if (!config.has("wipe_tower_wall_type"))
+        config.set_key_value("wipe_tower_wall_type", new ConfigOptionEnum<WipeTowerWallType>(wtwCone));
+    config.set_key_value("purge_flush_volumes_between_nozzles", new ConfigOptionBool(true));
+}
+
 void PrintConfigDef::handle_legacy_composite(DynamicPrintConfig &config)
 {
+    keep_motion_of_mingda_243(config);
+
     if (config.has("thumbnails")) {
         std::string extention;
         if (config.has("thumbnails_format")) {
@@ -10652,6 +10735,27 @@ static void extend_extruder_variant(DynamicPrintConfig& config, const unsigned i
     for (const std::string &key : printer_options_with_variant_2)
         if (auto *opt = config.option<ConfigOptionFloats>(key))
             opt->resize(config.get_parameter_size(key, num_extruders), defaults.option(key));
+}
+
+bool purges_flush_volumes(const ConfigBase &config)
+{
+    const auto enabled = [&config](const char *key) {
+        const auto *option = config.option<ConfigOptionBool>(key);
+        return option != nullptr && option->value;
+    };
+    return enabled("purge_in_prime_tower") && (enabled("single_extruder_multi_material") || enabled("purge_flush_volumes_between_nozzles"));
+}
+
+size_t max_filaments_for_printer(const DynamicPrintConfig &printer_config)
+{
+    const auto *nozzles = printer_config.option<ConfigOptionFloats>("nozzle_diameter");
+    size_t      count   = nozzles == nullptr ? 1 : std::max<size_t>(1, nozzles->values.size());
+    const auto *semm    = printer_config.option<ConfigOptionBool>("single_extruder_multi_material");
+    const auto *per_nozzle = printer_config.option<ConfigOptionInts>("ams_extruders_count");
+    if (semm != nullptr && semm->value && per_nozzle != nullptr)
+        for (int filaments : per_nozzle->values)
+            count += size_t(std::max(1, filaments) - 1);
+    return count;
 }
 
 void DynamicPrintConfig::set_num_extruders(unsigned int num_extruders)

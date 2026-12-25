@@ -540,7 +540,8 @@ template<typename RolePred> static int dominant_fill_angle(const Layer &layer, R
     };
 
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities) {
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities) {
             if (auto *path = dynamic_cast<const ExtrusionPath *>(entity))
                 account(*path);
             else if (auto *multi = dynamic_cast<const ExtrusionMultiPath *>(entity))
@@ -782,7 +783,8 @@ static std::pair<size_t, double> ironing_extent(const Print &print)
     double length = 0.;
     for (const Layer *layer : print.objects().front()->layers())
         for (const LayerRegion *region : layer->regions())
-            for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+            for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities)
                 if (ironing_role(entity->role())) {
                     ++paths;
                     length += unscale<double>(entity->length());
@@ -1198,7 +1200,8 @@ static SparseInfillShape sparse_infill_shape(const Print &print)
 
     for (const Layer *layer : print.objects().front()->layers())
         for (const LayerRegion *region : layer->regions())
-            for (const ExtrusionEntity *entity : region->fills.flatten().entities) {
+            for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities) {
                 if (auto *path = dynamic_cast<const ExtrusionPath *>(entity))
                     account(*path);
                 else if (auto *multi = dynamic_cast<const ExtrusionMultiPath *>(entity))
@@ -1546,7 +1549,8 @@ TEST_CASE("Multiline adaptive cubic infill keeps its lines apart without closing
         Polygons  sparse;
         double    spacing = 0.;
         for (const LayerRegion *region : layer->regions()) {
-            for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+            for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities)
                 if (entity->role() == erInternalInfill)
                     entity->collect_polylines(printed);
             for (const Surface &surface : region->fill_surfaces.surfaces)
@@ -1849,7 +1853,8 @@ TEST_CASE("Sparse plane-path anchors match the printed infill", "[Fill][Internal
     const Layer &layer = *print.objects().front()->get_layer(4);
     Polylines printed;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == erInternalInfill)
                 entity->collect_polylines(printed);
     REQUIRE_FALSE(printed.empty());
@@ -1917,7 +1922,8 @@ static Polylines layer_paths(const Layer &layer, ExtrusionRole role)
 {
     Polylines polylines;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == role)
                 entity->collect_polylines(polylines);
     return polylines;
@@ -2162,7 +2168,8 @@ static double sparse_infill_length(const Print &print, coordf_t z_min, coordf_t 
     for (const Layer *layer : print.objects().front()->layers())
         if (layer->print_z >= z_min && layer->print_z <= z_max)
             for (const LayerRegion *region : layer->regions())
-                for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+                for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+                for (const ExtrusionEntity *entity : fills.entities)
                     if (entity->role() == erInternalInfill)
                         entity->collect_polylines(polylines);
     return unscale<double>(total_length(intersection_pl(polylines, clip)));
@@ -2564,7 +2571,8 @@ TEST_CASE("Adaptive TPMS anchors match the printed infill", "[Fill][InternalBrid
     const Layer &layer = *print.objects().front()->get_layer(40);
     Polylines printed;
     for (const LayerRegion *region : layer.regions())
-        for (const ExtrusionEntity *entity : region->fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             if (entity->role() == erInternalInfill)
                 entity->collect_polylines(printed);
     REQUIRE_FALSE(printed.empty());

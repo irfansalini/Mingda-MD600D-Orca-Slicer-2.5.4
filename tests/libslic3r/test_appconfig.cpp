@@ -332,8 +332,16 @@ TEST_CASE("A backup without the checksum line is not restored", "[AppConfig][Reg
 }
 #endif
 
+TEST_CASE("The cloud account and its login panel are off by default", "[AppConfig][MINGDA]") {
+    AppConfig config;
+    config.set_cloud_logged_in(true);
+    CHECK(config.get_stealth_mode());
+    CHECK(config.get_hide_login_side_panel());
+}
+
 TEST_CASE("Signing in releases the pre-wizard stealth default", "[AppConfig]") {
     AppConfig config;
+    config.set("app", "stealth_mode", false);
     CHECK(config.get_stealth_mode());
 
     config.set_cloud_logged_in(true);

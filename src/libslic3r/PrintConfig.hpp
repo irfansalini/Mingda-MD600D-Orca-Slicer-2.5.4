@@ -659,6 +659,10 @@ enum PrimeVolumeMode {
     pvmFast
 };
 
+// MINGDA: number of filaments a printer can feed: one per nozzle, plus what the multi-material unit adds (ams_extruders_count).
+extern size_t max_filaments_for_printer(const DynamicPrintConfig &printer_config);
+// Whether a tool change purges the flushing volume of its two filaments into the prime tower, rather than the prime volume.
+extern bool purges_flush_volumes(const ConfigBase &config);
 extern std::string get_extruder_variant_string(ExtruderType extruder_type, NozzleVolumeType nozzle_volume_type);
 
 // The variant index a value is taken from: in a variant list paired with its 1-based extruder or
@@ -1858,6 +1862,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionEnumsGenericNullable,nozzle_type))
     ((ConfigOptionInt,                 nozzle_hrc))
     ((ConfigOptionBool,                auxiliary_fan))
+    ((ConfigOptionBool,                single_nozzle_with_multiple_fans)) // MINGDA: second part cooling fan
     ((ConfigOptionEnum<FanDirection>,  fan_direction))
     ((ConfigOptionBool,                support_air_filtration))
     ((ConfigOptionBool,                support_cooling_filter))
@@ -1916,6 +1921,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloats,              filament_stamping_distance))
     ((ConfigOptionEnum<WipeTowerType>, wipe_tower_type))
     ((ConfigOptionBool,                purge_in_prime_tower))
+    ((ConfigOptionBool,                purge_flush_volumes_between_nozzles)) // MINGDA
     ((ConfigOptionBool,                enable_filament_ramming))
     ((ConfigOptionBool,                tool_change_on_wipe_tower))
     ((ConfigOptionBool,                wait_for_temp_on_wipe_tower))
@@ -2034,6 +2040,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionInt,                other_layers_print_sequence_nums))
     ((ConfigOptionBools,              slow_down_for_layer_cooling))
     ((ConfigOptionInts,               close_fan_the_first_x_layers))
+    ((ConfigOptionInts,               close_fan_the_first_x_layers_1))
     ((ConfigOptionEnum<DraftShield>,  draft_shield))
     ((ConfigOptionFloat,              extruder_clearance_dist_to_rod))//BBS
     ((ConfigOptionFloat,              extruder_clearance_height_to_rod))//BBs
@@ -2058,11 +2065,14 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloatsNullable,     initial_layer_infill_speed))
     ((ConfigOptionInts,               nozzle_temperature_initial_layer))
     ((ConfigOptionInts,               full_fan_speed_layer))
+    ((ConfigOptionInts,               full_fan_speed_layer_1))
     // ORCA: explicit override for the part cooling fan speed on the first printed layer.
     ((ConfigOptionInts,               initial_layer_fan_speed))
     ((ConfigOptionFloats,               fan_max_speed))
     ((ConfigOptionFloats,             max_layer_height))
     ((ConfigOptionFloats,               fan_min_speed))
+    ((ConfigOptionFloats,               fan_min_speed_1))
+    ((ConfigOptionInts,                 ams_extruders_count))
     ((ConfigOptionFloats,             min_layer_height))
     ((ConfigOptionFloat,              printable_height))
     ((ConfigOptionFloatsNullable,     extruder_printable_height))

@@ -144,7 +144,8 @@ void estimate_malformations(LayerPtrs &layers, const Params &params)
         AABBTreeLines::LinesDistancer<Linef> prev_layer_boundary{std::move(boundary_lines)};
         std::vector<ExtrusionLine>           current_layer_lines;
         for (const LayerRegion *layer_region : l->regions()) {
-            for (const ExtrusionEntity *extrusion : layer_region->perimeters.flatten().entities) {
+            const ExtrusionEntityCollection perimeters = layer_region->perimeters.flatten(); // must outlive the loop
+            for (const ExtrusionEntity *extrusion : perimeters.entities) {
                 if (extrusion->role() != Slic3r::erExternalPerimeter)
                     continue;
 
@@ -1143,7 +1144,8 @@ void estimate_supports_malformations(SupportLayerPtrs &layers, float flow_width,
     for (SupportLayer *l : layers) {
         std::vector<ExtrusionLine> current_layer_lines;
 
-        for (const ExtrusionEntity *extrusion : l->support_fills.flatten().entities) {
+        const ExtrusionEntityCollection support_fills = l->support_fills.flatten(); // must outlive the loop
+        for (const ExtrusionEntity *extrusion : support_fills.entities) {
             Polyline pl = extrusion->as_polyline();
             Polygon  pol(pl.points);
             pol.make_counter_clockwise();

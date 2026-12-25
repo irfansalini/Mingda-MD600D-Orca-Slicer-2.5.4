@@ -2211,8 +2211,7 @@ std::vector<std::vector<float>> WipeTower2::extract_wipe_volumes(const ConfigBas
 
     // The values shall only be used when SEMM is enabled. The purging for other printers
     // is determined by filament_minimal_purge_on_wipe_tower.
-    const bool purge = config.option<ConfigOptionBool>("purge_in_prime_tower")->value
-                    && config.option<ConfigOptionBool>("single_extruder_multi_material")->value;
+    const bool purge = purges_flush_volumes(config);
 
     // Extract purging volumes for each extruder pair, each nozzle's block scaled by its own multiplier:
     std::vector<std::vector<float>> wipe_volumes(number_of_extruders, std::vector<float>(number_of_extruders, 0.f));

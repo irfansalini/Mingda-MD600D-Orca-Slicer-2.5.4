@@ -14,6 +14,7 @@
 	],
 	"enable_prime_tower": "0",
 	"initial_layer_acceleration": "500",
+	"initial_layer_travel_acceleration": "500",
 	"inner_wall_acceleration": "3000",
 	"inner_wall_speed": "100",
 	"internal_solid_infill_speed": "100",

@@ -5009,6 +5009,12 @@ void TabFilament::build()
         optgroup = page->new_optgroup(L("Auxiliary part cooling fan"), L"param_cooling_aux_fan");
         optgroup->append_single_option_line("additional_cooling_fan_speed", "material_cooling#auxiliary-part-cooling-fan", 0);
 
+        // MINGDA: second part cooling fan
+        optgroup = page->new_optgroup(L("Second part cooling fan"), L"param_cooling_part_fan");
+        optgroup->append_single_option_line("close_fan_the_first_x_layers_1");
+        optgroup->append_single_option_line("full_fan_speed_layer_1");
+        optgroup->append_single_option_line("fan_min_speed_1");
+
         optgroup = page->new_optgroup(L("Exhaust fan"),L"param_cooling_exhaust");
 
         optgroup->append_single_option_line("activate_air_filtration", "material_cooling#activate-air-filtration");
@@ -5242,6 +5248,9 @@ void TabFilament::toggle_options()
 
         toggle_line("additional_cooling_fan_speed", printer_cfg.opt_bool("auxiliary_fan"), 256 + variant_index,
             _L("Enable the auxiliary fan in the printer profile to use this setting."));
+        for (auto el : {"close_fan_the_first_x_layers_1", "full_fan_speed_layer_1", "fan_min_speed_1"})
+            toggle_line(el, printer_cfg.opt_bool("single_nozzle_with_multiple_fans"), -1,
+                _L("Enable the second part cooling fan in the printer profile to use this setting."));
 
         bool support_air_filtration = printer_cfg.opt_bool("support_air_filtration");
         for (auto el : {"activate_air_filtration", "during_print_exhaust_fan_speed", "complete_print_exhaust_fan_speed"})
@@ -5692,6 +5701,7 @@ void TabPrinter::build_fff()
         optgroup = page->new_optgroup(L("Accessory"), "param_accessory");
         optgroup->append_single_option_line("nozzle_hrc", "printer_basic_information_accessory#nozzle-hrc");
         optgroup->append_single_option_line("auxiliary_fan", "printer_basic_information_accessory#auxiliary-part-cooling-fan");
+        optgroup->append_single_option_line("single_nozzle_with_multiple_fans");
         optgroup->append_single_option_line("fan_direction");
         optgroup->append_single_option_line("support_chamber_temp_control", "printer_basic_information_accessory#support-controlling-chamber-temperature");
         optgroup->append_single_option_line("support_air_filtration", "printer_basic_information_accessory#support-air-filtration");
@@ -6163,6 +6173,7 @@ if (is_marlin_flavor)
         optgroup = page->new_optgroup(L("Wipe tower"), "param_tower");
         optgroup->append_single_option_line("wipe_tower_type", "printer_multimaterial_wipe_tower");
         optgroup->append_single_option_line("purge_in_prime_tower", "printer_multimaterial_wipe_tower#purge-in-prime-tower");
+        optgroup->append_single_option_line("purge_flush_volumes_between_nozzles");
         optgroup->append_single_option_line("enable_filament_ramming", "printer_multimaterial_wipe_tower#enable-filament-ramming");
         optgroup->append_single_option_line("tool_change_on_wipe_tower", "printer_multimaterial_wipe_tower#tool-change-on-wipe-tower");
         optgroup->append_single_option_line("wait_for_temp_on_wipe_tower", "printer_multimaterial_wipe_tower#wait-for-temperature-on-wipe-tower");
@@ -6408,6 +6419,10 @@ if (is_marlin_flavor)
             // do not display this params now
             optgroup->append_single_option_line("long_retractions_when_cut", "printer_extruder_retraction#long-retraction-when-cut-beta", extruder_idx);
             optgroup->append_single_option_line("retraction_distances_when_cut", "printer_extruder_retraction#long-retraction-when-cut-beta", extruder_idx);
+
+            // MINGDA: size of the multi-material unit
+            optgroup = page->new_optgroup(L("Accessory"), L"param_accessory");
+            optgroup->append_single_option_line("ams_extruders_count", "", extruder_idx);
 #if 0
             //optgroup = page->new_optgroup(L("Preview"), -1, true);
 
@@ -7046,6 +7061,8 @@ void TabPrinter::toggle_options()
         toggle_option("wipe_distance", wipe, i, _L("Enable retraction and wiping to edit wipe distance."));
 
         toggle_option("retract_length_toolchange", have_multiple_extruders, i, _L("This setting requires multiple extruders."));
+        toggle_option("ams_extruders_count", m_config->opt_bool("single_extruder_multi_material"), i,
+            _L("Enable single extruder multimaterial mode to use this setting."));
 
         bool toolchange_retraction = m_config->opt_float("retract_length_toolchange", variant_index) > 0;
         toggle_option("retract_restart_extra_toolchange", have_multiple_extruders && toolchange_retraction, i,

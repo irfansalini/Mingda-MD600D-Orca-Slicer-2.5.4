@@ -13,6 +13,7 @@
 	"compatible_printers": [],
 	"gap_infill_speed": "50",
 	"infill_wall_overlap": "15%",
+	"top_bottom_infill_wall_overlap": "15%",
 	"filename_format": "{input_filename_base}_{filament_type[initial_tool]}_{printer_model}_{print_time}.gcode",
 	"initial_layer_infill_speed": "55",
 	"initial_layer_line_width": "0.82",

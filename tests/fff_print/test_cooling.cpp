@@ -28,6 +28,28 @@ TEST_CASE("Fan is held off for the initial layers", "[Cooling]")
     CHECK(gcode.find("M106 S0") != std::string::npos);
 }
 
+// MINGDA: the second part cooling fan (M106 P1) has its own layer ramp and only runs on printers that have one.
+TEST_CASE("Second part cooling fan follows its own ramp", "[Cooling][MINGDA]")
+{
+    const bool        has_fan = GENERATE(false, true);
+    const std::string gcode   = slice({ cube(20) }, {
+        { "layer_height",                     0.2 },
+        { "single_nozzle_with_multiple_fans", has_fan },
+        { "close_fan_the_first_x_layers_1",   2 },
+        { "full_fan_speed_layer_1",           4 },
+        { "fan_min_speed_1",                  80 },
+    });
+    std::vector<std::string> speeds;
+    std::istringstream       lines(gcode);
+    for (std::string line; std::getline(lines, line);)
+        if (line.rfind("M106 P1 ", 0) == 0)
+            speeds.push_back(line.substr(8, line.find_first_of(" ;", 8) - 8));
+    if (has_fan)
+        CHECK(speeds == std::vector<std::string>{ "S0", "S102", "S204" });
+    else
+        CHECK(speeds.empty());
+}
+
 // The cooling pass resolves and strips its internal speed placeholders; none leak into
 // the final G-code.
 TEST_CASE("Cooling consumes its internal speed markers", "[Cooling]")

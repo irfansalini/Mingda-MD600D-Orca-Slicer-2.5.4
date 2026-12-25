@@ -9638,8 +9638,9 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
         //wall lines have be attached
         if (path.role() != erBottomSurface) {
             const bool use_first_layer_speed = is_perimeter(path.role()) || path.role() == erBrim;
+            // MINGDA: supports, gap infill and the like stick to the plate no better than walls, so they are never faster.
             speed = use_first_layer_speed ? NOZZLE_CONFIG(initial_layer_speed) :
-                                            NOZZLE_CONFIG(initial_layer_infill_speed);
+                                            std::min(NOZZLE_CONFIG(initial_layer_speed), NOZZLE_CONFIG(initial_layer_infill_speed));
         }
     } else if (m_config.slow_down_layers > 1 && m_config.raft_layers == 0) {
         if (_layer > 0 && _layer < m_config.slow_down_layers) {

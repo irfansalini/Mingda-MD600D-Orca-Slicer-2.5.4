@@ -384,7 +384,8 @@ TEST_CASE("Rounded internal bridges end on printed support", "[PrintObject][Inte
         const AABBTreeLines::LinesDistancer<Line> support_tree(to_lines(union_(support)));
         const AABBTreeLines::LinesDistancer<Line> wall_tree(to_lines(walls));
         for (const LayerRegion *region : object.get_layer(i)->regions())
-            for (const ExtrusionEntity *entity : region->fills.flatten().entities) {
+            for (const ExtrusionEntityCollection &fills : { region->fills.flatten() }) // keeps the flattened copy alive
+            for (const ExtrusionEntity *entity : fills.entities) {
                 if (entity->role() != erInternalBridgeInfill)
                     continue;
                 const auto *path = dynamic_cast<const ExtrusionPath *>(entity);

@@ -61,6 +61,7 @@ void CoolingBuffer::reset(const Vec3d &position)
     m_current_pos[4] = float(m_config.travel_speed.get_at(m_current_nozzle));
     m_fan_speed = -1;
     m_additional_fan_speed = -1;
+    m_second_part_fan_speed = -1;
     m_current_fan_speed = -1;
 }
 
@@ -888,6 +889,23 @@ std::string CoolingBuffer::apply_layer_cooldown(
             if (immediately_apply && m_config.auxiliary_fan.value)
                 new_gcode += GCodeWriter::set_additional_fan(m_additional_fan_speed);
         }
+        // MINGDA: the second part cooling fan runs at a fixed speed after its own ramp, independently of the first one.
+        int   close_second_fan_layers = m_config.close_fan_the_first_x_layers_1.get_at(m_current_extruder);
+        int   full_second_fan_layer   = m_config.full_fan_speed_layer_1.get_at(m_current_extruder);
+        float second_fan_speed_new    = m_config.fan_min_speed_1.get_at(m_current_extruder);
+        if (close_second_fan_layers <= 0 && full_second_fan_layer > 0)
+            close_second_fan_layers = 1;
+        if (int(layer_id) < close_second_fan_layers)
+            second_fan_speed_new = 0;
+        else if (int(layer_id) + 1 < full_second_fan_layer) {
+            float factor = float(int(layer_id + 1) - close_second_fan_layers) / float(full_second_fan_layer - close_second_fan_layers);
+            second_fan_speed_new = std::clamp(int(second_fan_speed_new * factor + 0.5f), 0, 255);
+        }
+        if (int(second_fan_speed_new) != m_second_part_fan_speed) {
+            m_second_part_fan_speed = int(second_fan_speed_new);
+            if (immediately_apply && m_config.single_nozzle_with_multiple_fans.value)
+                new_gcode += GCodeWriter::set_second_part_fan(m_second_part_fan_speed);
+        }
     };
 
     const char         *pos               = gcode.c_str();
@@ -970,6 +988,8 @@ std::string CoolingBuffer::apply_layer_cooldown(
             }
             if (m_additional_fan_speed != -1 && m_config.auxiliary_fan.value)
                 new_gcode += GCodeWriter::set_additional_fan(m_additional_fan_speed);
+            if (m_second_part_fan_speed != -1 && m_config.single_nozzle_with_multiple_fans.value)
+                new_gcode += GCodeWriter::set_second_part_fan(m_second_part_fan_speed);
         }
         else if (line->type & CoolingLine::TYPE_BELT_BAND_START) {
             m_belt_band_active = true;

@@ -228,7 +228,7 @@ GuideFrame::GuideFrame(GUI_App *pGUI, long style)
     m_SectionName = "firstguide";
     m_page        = BBL_WELCOME;
     PrivacyUse    = false;
-    StealthMode   = false;
+    StealthMode   = true;
     InstallNetplugin = false;
 
     m_MainPtr = pGUI;

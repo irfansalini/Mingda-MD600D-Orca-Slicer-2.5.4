@@ -2159,7 +2159,8 @@ TEST_CASE("Organic tree supports keep their distance from the part", "[Print][Su
         }
         ++ layers_checked;
         const ExPolygons grown = offset_ex(it->second->lslices, min_gap);
-        for (const ExtrusionEntity *entity : layer->support_fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { layer->support_fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             for (const Slic3r::Polyline &pl : entity->as_polylines())
                 for (size_t i = 0; i < pl.points.size(); ++ i) {
                     // The vertices and the midpoints of the segments between them.
@@ -2339,7 +2340,8 @@ TEST_CASE("Belt supports reach the belt under a leading overhang", "[Print][belt
                 lowest = layer;
         REQUIRE(lowest != nullptr);
         double floor_under_lowest = std::numeric_limits<double>::max();
-        for (const ExtrusionEntity *entity : lowest->support_fills.flatten().entities)
+        for (const ExtrusionEntityCollection &fills : { lowest->support_fills.flatten() }) // keeps the flattened copy alive
+        for (const ExtrusionEntity *entity : fills.entities)
             for (const Slic3r::Polyline &pl : entity->as_polylines())
                 for (const Point &pt : pl.points)
                     floor_under_lowest = std::min(floor_under_lowest, floor.floor_print_z(pt));

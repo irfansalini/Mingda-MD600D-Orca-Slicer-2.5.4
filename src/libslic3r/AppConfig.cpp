@@ -480,11 +480,12 @@ void AppConfig::set_defaults()
     }
 
     // Orca
+    // MINGDA: no cloud account and no login panel unless the user turns them on in the preferences.
     if (get("stealth_mode").empty()) {
-        set_bool("stealth_mode", false);
+        set_bool("stealth_mode", true);
     }
     if (get("hide_login_side_panel").empty()) {
-        set_bool("hide_login_side_panel", false);
+        set_bool("hide_login_side_panel", true);
     }
     if (get("allow_abnormal_storage").empty()) {
         set_bool("allow_abnormal_storage", false);

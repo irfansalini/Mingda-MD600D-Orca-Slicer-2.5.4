@@ -1618,6 +1618,17 @@ std::string GCodeWriter::set_additional_fan(unsigned int speed)
     return gcode.str();
 }
 
+std::string GCodeWriter::set_second_part_fan(unsigned int speed)
+{
+    std::ostringstream gcode;
+
+    gcode << "M106 " << "P1 " << "S" << (int)(255.0 * speed / 100.0);
+    if (GCodeWriter::full_gcode_comment)
+        gcode << (speed == 0 ? " ; disable second part cooling fan " : " ; enable second part cooling fan ");
+    gcode << "\n";
+    return gcode.str();
+}
+
 std::string GCodeWriter::set_exhaust_fan(int speed)
 {
     std::ostringstream gcode;
